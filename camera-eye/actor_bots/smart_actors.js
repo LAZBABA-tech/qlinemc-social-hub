@@ -18,6 +18,7 @@ const path = require("path");
 const mineflayer = require("mineflayer");
 const { pathfinder, Movements, goals } = require("mineflayer-pathfinder");
 const mcDataLoader = require("minecraft-data");
+const { Vec3 } = require("vec3");
 
 const ROOT_DIR = path.resolve(__dirname, "..", "..");
 const TERRAIN_FILE = path.join(ROOT_DIR, "data", "terrain_profiles.json");
@@ -98,7 +99,7 @@ function isNearVoidOrLava(bot, lookAheadDist = 1.6) {
   const fy = Math.floor(bot.entity.position.y);
   let emptyDown = 0;
   for (let d = 1; d <= 5; d++) {
-    const b = bot.blockAt({ x: fx, y: fy - d, z: fz });
+    const b = bot.blockAt(new Vec3(fx, fy - d, fz));
     if (!b || b.name === "air" || b.name === "cave_air") emptyDown++;
     else if (b.name === "lava") return true;
     else break;

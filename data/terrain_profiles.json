@@ -1,0 +1,106 @@
+{
+  "updated_at": "2026-12-25T21:28:10.439Z",
+  "zones": {
+    "winter_citadel": {
+      "zone_name": "winter_citadel",
+      "terrain_class": "TRAPPVP_BRIDGE_CANYON",
+      "scanned_at": "2026-12-25T21:28:10.437Z",
+      "origin": {
+        "x": 8,
+        "y": -29,
+        "z": -15
+      },
+      "radius": 26,
+      "focus_point": {
+        "x": 0,
+        "y": -29.4,
+        "z": -0.4,
+        "blocks": 15
+      },
+      "trap_center": {
+        "x": 0,
+        "y": -29.4,
+        "z": -0.4,
+        "blocks": 15
+      },
+      "stats": {
+        "trap_blocks": 15,
+        "bridge_tiles": 893,
+        "lava_hazards": 290,
+        "loot_chests": 0,
+        "safe_tiles": 75,
+        "clear_camera_angles": 7
+      },
+      "actor_spawns": [
+        {
+          "x": 3,
+          "y": -28,
+          "z": -12
+        },
+        {
+          "x": 2,
+          "y": -29,
+          "z": 9
+        }
+      ],
+      "loot_chests": [],
+      "camera_points": [
+        {
+          "x": 10,
+          "y": -24,
+          "z": 0,
+          "angle_deg": 0,
+          "clear_los": true
+        },
+        {
+          "x": 7,
+          "y": -24,
+          "z": 7,
+          "angle_deg": 45,
+          "clear_los": true
+        },
+        {
+          "x": 0,
+          "y": -24,
+          "z": 10,
+          "angle_deg": 90,
+          "clear_los": true
+        },
+        {
+          "x": -7,
+          "y": -24,
+          "z": 7,
+          "angle_deg": 135,
+          "clear_los": true
+        },
+        {
+          "x": -7,
+          "y": -24,
+          "z": -7,
+          "angle_deg": 225,
+          "clear_los": true
+        },
+        {
+          "x": 0,
+          "y": -24,
+          "z": -10,
+          "angle_deg": 270,
+          "clear_los": true
+        },
+        {
+          "x": 7,
+          "y": -24,
+          "z": -7,
+          "angle_deg": 315,
+          "clear_los": true
+        }
+      ],
+      "avoid_lava_bbox": {
+        "minY": -58,
+        "maxY": -58,
+        "count": 290
+      }
+    }
+  },
+  "active_zone": "winter_citadel"
+}

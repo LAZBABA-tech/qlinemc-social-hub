@@ -17,6 +17,7 @@
 const fs = require("fs");
 const path = require("path");
 const mineflayer = require("mineflayer");
+const { Vec3 } = require("vec3");
 
 const ROOT_DIR = path.resolve(__dirname, "..", "..");
 const OUT_FILE = path.join(ROOT_DIR, "data", "terrain_profiles.json");
@@ -51,7 +52,7 @@ function hasLineOfSight(bot, from, to) {
     const px = Math.floor(from.x + (to.x - from.x) * t);
     const py = Math.floor(from.y + (to.y - from.y) * t);
     const pz = Math.floor(from.z + (to.z - from.z) * t);
-    const b = bot.blockAt({ x: px, y: py, z: pz });
+    const b = bot.blockAt(new Vec3(px, py, pz));
     if (isSolid(b)) return false;
   }
   return true;
@@ -74,7 +75,7 @@ function scanTerrain(bot, radius, zoneName) {
       const wx = origin.x + dx;
       const wz = origin.z + dz;
       for (let wy = maxY; wy >= minY; wy--) {
-        const b = bot.blockAt({ x: wx, y: wy, z: wz });
+        const b = bot.blockAt(new Vec3(wx, wy, wz));
         if (!b || b.name === "air" || b.name === "cave_air") continue;
 
         blockCounts[b.name] = (blockCounts[b.name] || 0) + 1;
@@ -91,13 +92,13 @@ function scanTerrain(bot, radius, zoneName) {
 
         // İlk katı yüzey: köprü mü, güvenli düzlük mü kontrol et
         if (isSolid(b)) {
-          const above1 = bot.blockAt({ x: wx, y: wy + 1, z: wz });
-          const above2 = bot.blockAt({ x: wx, y: wy + 2, z: wz });
+          const above1 = bot.blockAt(new Vec3(wx, wy + 1, wz));
+          const above2 = bot.blockAt(new Vec3(wx, wy + 2, wz));
           if (isPassable(above1) && isPassable(above2)) {
             // Altında 6+ blok boşluk varsa -> KÖPRÜ / TEHLİKELİ GEÇİT!
             let airBelow = 0;
             for (let d = 1; d <= 8; d++) {
-              const below = bot.blockAt({ x: wx, y: wy - d, z: wz });
+              const below = bot.blockAt(new Vec3(wx, wy - d, wz));
               if (!below || below.name === "air" || below.name === "cave_air") airBelow++;
               else break;
             }
@@ -105,8 +106,8 @@ function scanTerrain(bot, radius, zoneName) {
               bridges.push({ x: wx, y: wy + 1, z: wz });
             } else if (Math.abs(wy - origin.y) <= 4) {
               // Yanında lav yoksa güvenli PvP / doğuş noktası
-              const n1 = bot.blockAt({ x: wx + 1, y: wy, z: wz });
-              const n2 = bot.blockAt({ x: wx - 1, y: wy, z: wz });
+              const n1 = bot.blockAt(new Vec3(wx + 1, wy, wz));
+              const n2 = bot.blockAt(new Vec3(wx - 1, wy, wz));
               if (n1?.name !== "lava" && n2?.name !== "lava") {
                 safeSpawns.push({ x: wx, y: wy + 1, z: wz });
               }
@@ -145,7 +146,7 @@ function scanTerrain(bot, radius, zoneName) {
     const cz = Math.round(focus.z + Math.sin(rad) * 10);
     const cy = Math.round(focus.y + 5);
     const camPos = { x: cx, y: cy, z: cz };
-    const camBlock = bot.blockAt(camPos);
+    const camBlock = bot.blockAt(new Vec3(cx, cy, cz));
     if (isPassable(camBlock) && hasLineOfSight(bot, camPos, focus)) {
       cameraPoints.push({ ...camPos, angle_deg: deg, clear_los: true });
     }
