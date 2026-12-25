@@ -11,6 +11,8 @@ const path = require("path");
 const { spawn } = require("child_process");
 
 const PORT = Number(process.env.PORT || 3845);
+const HOST = process.env.HOST || (process.env.VDS_PUBLIC === "1" ? "0.0.0.0" : "127.0.0.1");
+const PY_BIN = process.env.PYTHON_BIN || (process.platform === "win32" ? "python" : "python3");
 const ROOT_DIR = path.resolve(__dirname, "..");
 const PUBLIC_DIR = path.join(__dirname, "public");
 const DB_PATH = path.join(ROOT_DIR, "data", "db.json");
@@ -83,7 +85,7 @@ function readBody(req) {
 function runPython(scriptName, args, baseDir = ENGINE_DIR) {
   return new Promise((resolve, reject) => {
     const scriptPath = path.join(baseDir, scriptName);
-    const proc = spawn("python", [scriptPath, ...args], {
+    const proc = spawn(PY_BIN, [scriptPath, ...args], {
       cwd: ROOT_DIR,
       env: { ...process.env, PYTHONIOENCODING: "utf-8" },
     });
@@ -893,6 +895,6 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, "127.0.0.1", () => {
-  console.log(`QLineMC Sosyal Medya Yönetim Paneli hazır: http://localhost:${PORT}`);
+server.listen(PORT, HOST, () => {
+  console.log(`QLineMC Sosyal Medya Yönetim Paneli hazır: http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}`);
 });

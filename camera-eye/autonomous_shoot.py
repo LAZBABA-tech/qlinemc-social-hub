@@ -33,7 +33,8 @@ DB_PATH = ROOT_DIR / "data" / "db.json"
 RAW_DIR = ROOT_DIR / "assets" / "raw_captures"
 OUT_DIR = ROOT_DIR / "outputs"
 
-user32 = ctypes.windll.user32
+IS_WIN = sys.platform == "win32"
+user32 = ctypes.windll.user32 if IS_WIN else None
 WM_KEYDOWN = 0x0100
 WM_KEYUP = 0x0101
 WM_CLOSE = 0x0010
@@ -50,15 +51,23 @@ SWP_SHOWWINDOW = 0x0040
 
 def focus_and_hide_hud(hwnd: int) -> None:
     try:
-        user32.ShowWindow(hwnd, 9)  # SW_RESTORE
-        # Kayıt boyunca başka pencerelerin (Epic/Discord vb.) altında kalmaması için geçici TOPMOST kilidi
-        user32.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW)
-        user32.SetForegroundWindow(hwnd)
-        time.sleep(0.6)
-        user32.PostMessageW(hwnd, WM_KEYDOWN, VK_F1, 0)
-        time.sleep(0.08)
-        user32.PostMessageW(hwnd, WM_KEYUP, VK_F1, 0)
-        time.sleep(0.3)
+        if IS_WIN and user32 is not None:
+            user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+            user32.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW)
+            user32.SetForegroundWindow(hwnd)
+            time.sleep(0.6)
+            user32.PostMessageW(hwnd, WM_KEYDOWN, VK_F1, 0)
+            time.sleep(0.08)
+            user32.PostMessageW(hwnd, WM_KEYUP, VK_F1, 0)
+            time.sleep(0.3)
+        else:
+            import os, shutil
+            if shutil.which("xdotool"):
+                env = {**os.environ, "DISPLAY": os.environ.get("DISPLAY") or ":99"}
+                if hwnd:
+                    subprocess.run(["xdotool", "windowfocus", str(hwnd)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.run(["xdotool", "key", "F1"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                time.sleep(0.3)
     except Exception:
         pass
 
@@ -249,7 +258,15 @@ def main():
 
         if launched_by_us and args.close_cam:
             try:
-                user32.PostMessageW(win_info["hwnd"], WM_CLOSE, 0, 0)
+                if IS_WIN and user32 is not None and win_info.get("hwnd"):
+                    user32.PostMessageW(win_info["hwnd"], WM_CLOSE, 0, 0)
+                else:
+                    from qline_launcher import read_state, save_state
+                    import os, signal
+                    st = read_state()
+                    if st.get("pid"):
+                        os.kill(int(st["pid"]), signal.SIGTERM)
+                    save_state({"running": False, "pid": None})
             except Exception:
                 pass
 

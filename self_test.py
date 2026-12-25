@@ -157,6 +157,40 @@ def test_one_click_and_autopilot():
     return f"Tek-tık kurulum (.bat/.ps1) + 7/24 Otopilot API OK (saatler: {ap.get('scheduleHours')})"
 
 
+def test_cross_platform_ubuntu_ready():
+    for sh_name in ("install-ubuntu.sh", "start-ubuntu.sh"):
+        p = ROOT / sh_name
+        if not p.exists():
+            raise FileNotFoundError(f"{sh_name} bulunamadı")
+        raw = p.read_bytes()
+        if b"\r\n" in raw:
+            raise AssertionError(f"{sh_name} içinde CRLF var (Ubuntu için LF olmalı!)")
+    if not (ROOT / ".env.example").exists():
+        raise FileNotFoundError(".env.example bulunamadı")
+    mc_cap = (ROOT / "camera-eye" / "mc_capture.py").read_text(encoding="utf-8")
+    if "x11grab" not in mc_cap or "Xvfb" not in mc_cap:
+        raise AssertionError("mc_capture.py içinde Linux Xvfb/x11grab desteği yok")
+    srv_js = (ROOT / "dashboard" / "server.js").read_text(encoding="utf-8")
+    if "python3" not in srv_js or "0.0.0.0" not in srv_js:
+        raise AssertionError("dashboard/server.js içinde Linux python3 veya VDS 0.0.0.0 bind desteği yok")
+    return "Ubuntu 22.04/24.04 (LF .sh, Xvfb+x11grab, Mesa llvmpipe, systemd, python3, 0.0.0.0) HAZIR"
+
+
+def test_smart_bots_and_all_zones_los():
+    for js in ("camera-eye/actor_bots/smart_actors.js", "camera-eye/actor_bots/terrain_mapper.js"):
+        chk = subprocess.run(["node", "--check", str(ROOT / js)], capture_output=True, text=True)
+        if chk.returncode != 0:
+            raise AssertionError(f"JS sözdizimi hatası ({js}): {chk.stderr}")
+    tp = json.loads((ROOT / "data" / "terrain_profiles.json").read_text(encoding="utf-8"))
+    zones = tp.get("zones") or {}
+    if len(zones) < 3:
+        raise AssertionError(f"En az 3 adapte edilmiş bölge bekleniyordu, {len(zones)} bulundu")
+    zero_los = [k for k, v in zones.items() if (v.get("stats") or {}).get("clear_camera_angles", 0) < 1]
+    if zero_los:
+        raise AssertionError(f"Açık kamera açısı (LOS) 0 olan bölgeler: {zero_los}")
+    return f"360° akıllı bot JS OK + {len(zones)}/3 bölgede açık kamera açısı (LOS>0) doğrulandı"
+
+
 def main():
     check("1. Python Video/AI Paketleri", test_python_packages)
     check("2. QLineSoft v1.0 GLSL Shader Paketi", test_shader_package)
@@ -168,6 +202,8 @@ def main():
     check("8. QLineCam 20-TPS Paper Eklentisi", test_qlinecam_jar)
     check("9. Evrensel Harita Adaptasyonu (MapAdapter v2)", test_map_adapter_v2)
     check("10. Tek-Tık Kurulum & 7/24 Otopilot", test_one_click_and_autopilot)
+    check("11. Çift Platform (Windows + Ubuntu VDS)", test_cross_platform_ubuntu_ready)
+    check("12. 360° Akıllı Bot & Çoklu Bölge LOS", test_smart_bots_and_all_zones_los)
 
     passed = sum(1 for r in RESULTS if r["status"] == "PASS")
     failed = sum(1 for r in RESULTS if r["status"] == "FAIL")

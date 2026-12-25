@@ -21,6 +21,7 @@ const https = require("https");
 const { spawn } = require("child_process");
 
 const ROOT_DIR = path.resolve(__dirname, "..");
+const PY_BIN = process.env.PYTHON_BIN || (process.platform === "win32" ? "python" : "python3");
 const STATE_PATH = path.join(ROOT_DIR, "data", "autopilot.json");
 const GOVERNOR_SCRIPT = path.join(ROOT_DIR, "vds-habitat", "adaptive_governor.py");
 const AUTO_SHOOT_SCRIPT = path.join(ROOT_DIR, "camera-eye", "autonomous_shoot.py");
@@ -130,8 +131,8 @@ async function executeCycle(triggerSource = "schedule") {
   );
 
   try {
-    await runCmd("python", [GOVERNOR_SCRIPT, "--apply"]);
-    const rawOut = await runCmd("python", [
+    await runCmd(PY_BIN, [GOVERNOR_SCRIPT, "--apply"]);
+    const rawOut = await runCmd(PY_BIN, [
       AUTO_SHOOT_SCRIPT,
       "--launch-prism",
       "--scenario",

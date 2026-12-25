@@ -1004,8 +1004,18 @@ document.getElementById("btnStopBot").addEventListener("click", async () => {
   }
 });
 
+document.getElementById("btnOsWin")?.addEventListener("click", () => {
+  document.getElementById("vdsCmdBox").textContent = 'powershell -ExecutionPolicy Bypass -File ".\\install.ps1" -AutoLaunch';
+  document.getElementById("vdsCmdDesc").innerHTML =
+    "<strong>Windows PC / Server VDS:</strong> Çift tıkla <code>QLineMC-TekTik-Kurulum.bat</code> veya yukarıdaki PowerShell komutu; donanımı algılar, VDS ise Mesa3D kurar, masaüstü kısayolu ekler.";
+});
+document.getElementById("btnOsUbuntu")?.addEventListener("click", () => {
+  document.getElementById("vdsCmdBox").textContent = "chmod +x install-ubuntu.sh && sudo ./install-ubuntu.sh";
+  document.getElementById("vdsCmdDesc").innerHTML =
+    "<strong>Ubuntu 22.04 / 24.04 Headless VDS:</strong> Xvfb 9:16 sanal ekran (:99) + yerleşik Mesa llvmpipe + FFmpeg x11grab + xdotool + 3 adet 7/24 systemd servisi (Xvfb, Panel:3845, Otopilot) tek komutla kurulur!";
+});
 document.getElementById("btnCopyVdsCmd").addEventListener("click", () => {
-  copyText(document.getElementById("vdsCmdBox").textContent.trim(), "VDS tek-tık kurulum komutu kopyalandı");
+  copyText(document.getElementById("vdsCmdBox").textContent.trim(), "Tek-tık kurulum komutu kopyalandı");
 });
 
 document.getElementById("btnAutoBalance").addEventListener("click", async () => {

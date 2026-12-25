@@ -1,0 +1,8 @@
+# Satır sonu koruması: Ubuntu .sh dosyaları her zaman LF, Windows .bat dosyaları CRLF!
+*.sh text eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.py text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.md text eol=lf

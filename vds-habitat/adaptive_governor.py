@@ -23,35 +23,54 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).resolve().parent.parent
 HABITAT_DIR = ROOT_DIR / "vds-habitat"
 PROFILE_PATH = HABITAT_DIR / "adaptive_profile.json"
-PRISM_OPTIONS = Path(os.environ.get("APPDATA", "")) / "PrismLauncher" / "instances" / "QLineCam-Studio" / ".minecraft" / "options.txt"
+MC_OPTIONS = HABITAT_DIR / "mc-runtime" / "options.txt"
 
 sys.path.insert(0, str(HABITAT_DIR / "launcher"))
 from qline_launcher import detect_gpu_and_mesa, update_shader_tuning
 
 
-class MEMORYSTATUSEX(ctypes.Structure):
-    _fields_ = [
-        ("dwLength", ctypes.c_ulong),
-        ("dwMemoryLoad", ctypes.c_ulong),
-        ("ullTotalPhys", ctypes.c_ulonglong),
-        ("ullAvailPhys", ctypes.c_ulonglong),
-        ("ullTotalPageFile", ctypes.c_ulonglong),
-        ("ullAvailPageFile", ctypes.c_ulonglong),
-        ("ullTotalVirtual", ctypes.c_ulonglong),
-        ("ullAvailVirtual", ctypes.c_ulonglong),
-        ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
-    ]
-
-
 def get_memory_stats() -> dict:
-    st = MEMORYSTATUSEX()
-    st.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
-    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st))
+    if sys.platform == "win32":
+        class MEMORYSTATUSEX(ctypes.Structure):
+            _fields_ = [
+                ("dwLength", ctypes.c_ulong),
+                ("dwMemoryLoad", ctypes.c_ulong),
+                ("ullTotalPhys", ctypes.c_ulonglong),
+                ("ullAvailPhys", ctypes.c_ulonglong),
+                ("ullTotalPageFile", ctypes.c_ulonglong),
+                ("ullAvailPageFile", ctypes.c_ulonglong),
+                ("ullTotalVirtual", ctypes.c_ulonglong),
+                ("ullAvailVirtual", ctypes.c_ulonglong),
+                ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+            ]
+        st = MEMORYSTATUSEX()
+        st.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st))
+        return {
+            "ram_total_gb": round(st.ullTotalPhys / (1024 ** 3), 2),
+            "ram_avail_gb": round(st.ullAvailPhys / (1024 ** 3), 2),
+            "ram_load_pct": int(st.dwMemoryLoad),
+            "page_avail_gb": round(st.ullAvailPageFile / (1024 ** 3), 2),
+        }
+
+    # Linux (/proc/meminfo)
+    info = {}
+    try:
+        for ln in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+            parts = ln.split(":")
+            if len(parts) == 2:
+                info[parts[0].strip()] = int(parts[1].strip().split()[0])  # kB
+    except Exception:
+        pass
+    total_kb = max(1, info.get("MemTotal", 4 * 1024 * 1024))
+    avail_kb = info.get("MemAvailable", info.get("MemFree", total_kb // 2))
+    swap_free_kb = info.get("SwapFree", 0)
+    load_pct = int(round((1 - (avail_kb / total_kb)) * 100))
     return {
-        "ram_total_gb": round(st.ullTotalPhys / (1024 ** 3), 2),
-        "ram_avail_gb": round(st.ullAvailPhys / (1024 ** 3), 2),
-        "ram_load_pct": int(st.dwMemoryLoad),
-        "page_avail_gb": round(st.ullAvailPageFile / (1024 ** 3), 2),
+        "ram_total_gb": round(total_kb / (1024 ** 2), 2),
+        "ram_avail_gb": round(avail_kb / (1024 ** 2), 2),
+        "ram_load_pct": max(0, min(100, load_pct)),
+        "page_avail_gb": round(swap_free_kb / (1024 ** 2), 2),
     }
 
 
@@ -131,9 +150,9 @@ def apply_profile(profile: dict) -> dict:
     # 1. QLineSoft v1.0 GLSL shader'ını mevcut donanıma göre kalibre et & paketle
     shader_res = update_shader_tuning(sh["warmth"], sh["bloom"], sh["saturation"], sh["vignette"])
 
-    # 2. QLineCam-Studio options.txt render mesafesi ve chat gizliliğini dengele
-    if PRISM_OPTIONS.exists():
-        lines = PRISM_OPTIONS.read_text(encoding="utf-8").splitlines()
+    # 2. Bağımsız QLineBotLauncher mc-runtime/options.txt ayarlarını dengele
+    if MC_OPTIONS.exists():
+        lines = MC_OPTIONS.read_text(encoding="utf-8", errors="ignore").splitlines()
         kv = {}
         for ln in lines:
             if ":" in ln:
@@ -145,7 +164,7 @@ def apply_profile(profile: dict) -> dict:
         kv["chatVisibility"] = "2"
         kv["overrideWidth"] = str(s["width"])
         kv["overrideHeight"] = str(s["height"])
-        PRISM_OPTIONS.write_text("\n".join(f"{k}:{v}" for k, v in kv.items()) + "\n", encoding="utf-8")
+        MC_OPTIONS.write_text("\n".join(f"{k}:{v}" for k, v in kv.items()) + "\n", encoding="utf-8")
 
     # 3. Geçici klasör temizliği
     cleaned = cleanup_temp_files()

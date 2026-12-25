@@ -111,20 +111,42 @@ def find_fabric_version() -> str:
 
 
 def detect_gpu_and_mesa() -> dict:
-    has_mesa = (MESA_DIR / "opengl32.dll").exists()
+    is_win = sys.platform == "win32"
     gpu_name = "Bilinmiyor"
-    try:
-        out = subprocess.check_output(
-            ["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name) -join ', '"],
-            text=True,
-            timeout=5,
-        ).strip()
-        if out:
-            gpu_name = out
-    except Exception:
-        pass
-    is_headless_vds = any(k in gpu_name.lower() for k in ("microsoft basic", "virtio", "vmware", "qemu", "hyper-v", "remote"))
+    if is_win:
+        has_mesa = (MESA_DIR / "opengl32.dll").exists()
+        try:
+            out = subprocess.check_output(
+                ["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name) -join ', '"],
+                text=True,
+                timeout=5,
+            ).strip()
+            if out:
+                gpu_name = out
+        except Exception:
+            pass
+    else:
+        has_mesa = any(
+            Path(p).exists()
+            for p in (
+                "/usr/lib/x86_64-linux-gnu/dri/swrast_dri.so",
+                "/usr/lib/aarch64-linux-gnu/dri/swrast_dri.so",
+                "/usr/lib64/dri/swrast_dri.so",
+            )
+        )
+        try:
+            out = subprocess.check_output(["lspci"], text=True, stderr=subprocess.DEVNULL, timeout=4)
+            vga = [ln.split(":", 2)[-1].strip() for ln in out.splitlines() if "VGA" in ln or "3D" in ln or "Display" in ln]
+            gpu_name = ", ".join(vga) if vga else "Headless Linux VDS"
+        except Exception:
+            gpu_name = "Headless Linux VDS"
+
+    is_headless_vds = any(
+        k in gpu_name.lower()
+        for k in ("microsoft basic", "virtio", "vmware", "qemu", "hyper-v", "remote", "cirrus", "bochs", "headless", "llvmpipe", "red hat")
+    )
     return {
+        "platform": sys.platform,
         "gpu_detected": gpu_name,
         "vds_gpu_less_detected": is_headless_vds,
         "mesa_llvmpipe_ready": has_mesa,
@@ -136,18 +158,26 @@ def save_state(st: dict) -> None:
     STATE_FILE.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def _pid_alive(pid: int) -> bool:
+    if sys.platform == "win32":
+        chk = subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True)
+        return str(pid) in chk.stdout
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
 def read_state() -> dict:
     if STATE_FILE.exists():
         try:
             st = json.loads(STATE_FILE.read_text(encoding="utf-8"))
-            # PID halen canlı mı kontrol et
             pid = st.get("pid")
-            if st.get("running") and pid:
-                chk = subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True)
-                if str(pid) not in chk.stdout:
-                    st["running"] = False
-                    st["pid"] = None
-                    save_state(st)
+            if st.get("running") and pid and not _pid_alive(int(pid)):
+                st["running"] = False
+                st["pid"] = None
+                save_state(st)
             return st
         except Exception:
             pass
@@ -179,17 +209,21 @@ def launch_standalone(server: str, username: str, software_gl: bool, width: int 
             options["port"] = server.split(":")[1]
 
     cmd = mll.command.get_minecraft_command(ver_id, str(VDS_MC_DIR), options)
-    # Minecraft 1.20+ için resmi --quickPlayMultiplayer desteği (doğrudan sunucuya girer!)
     if server and "--quickPlayMultiplayer" not in cmd:
         cmd.extend(["--quickPlayMultiplayer", server])
 
     env = os.environ.copy()
-    if software_gl or (MESA_DIR / "opengl32.dll").exists():
+    is_win = sys.platform == "win32"
+    if not is_win:
+        env["DISPLAY"] = env.get("DISPLAY") or ":99"
+    if software_gl or (is_win and (MESA_DIR / "opengl32.dll").exists()) or (not is_win and detect_gpu_and_mesa()["vds_gpu_less_detected"]):
+        env["LIBGL_ALWAYS_SOFTWARE"] = "1"
         env["GALLIUM_DRIVER"] = "llvmpipe"
         env["MESA_GL_VERSION_OVERRIDE"] = "4.5"
         env["MESA_GLSL_VERSION_OVERRIDE"] = "450"
         env["LP_NUM_THREADS"] = str(max(2, (os.cpu_count() or 4) - 1))
-        env["PATH"] = f"{MESA_DIR};{env.get('PATH', '')}"
+        if is_win:
+            env["PATH"] = f"{MESA_DIR};{env.get('PATH', '')}"
 
     proc = subprocess.Popen(
         cmd,
@@ -280,7 +314,14 @@ def main():
         verify_token(args.token)
         st = read_state()
         if st.get("pid"):
-            subprocess.run(["taskkill", "/PID", str(st["pid"]), "/T", "/F"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if sys.platform == "win32":
+                subprocess.run(["taskkill", "/PID", str(st["pid"]), "/T", "/F"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            else:
+                try:
+                    import signal
+                    os.kill(int(st["pid"]), signal.SIGTERM)
+                except OSError:
+                    pass
         save_state({"running": False, "pid": None})
         res = {"ok": True, "stopped": True}
 

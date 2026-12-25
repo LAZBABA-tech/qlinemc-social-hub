@@ -263,14 +263,18 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h3>5. Tek Tıkla Kurulum & Başlatma Paketi (PC + GPU'suz VDS)</h3>
-              <p class="muted">Hem kendi bilgisayarında hem de sıfır GPU'suz Windows Server VDS'te tek çift tıklama veya tek komutla her şeyi kurup paneli açar:</p>
+              <h3>5. Tek Tıkla Kurulum Paketi (Windows PC/VDS & Ubuntu 22.04/24.04 VDS)</h3>
+              <p class="muted">İster kendi bilgisayarında ister ekran kartsız Windows Server veya Ubuntu VDS'te tek komutla kur, 7/24 çalıştır:</p>
             </div>
-            <button class="btn btn-primary btn-sm" id="btnCopyVdsCmd">📋 Kurulum Komutunu Kopyala</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-ghost btn-sm" id="btnOsWin">🪟 Windows</button>
+              <button class="btn btn-ghost btn-sm" id="btnOsUbuntu">🐧 Ubuntu VDS</button>
+              <button class="btn btn-primary btn-sm" id="btnCopyVdsCmd">📋 Komutu Kopyala</button>
+            </div>
           </div>
-          <div class="bio-box" id="vdsCmdBox">QLineMC-TekTik-Kurulum.bat   (veya PowerShell: powershell -ExecutionPolicy Bypass -File ".\install.ps1")</div>
-          <div class="muted" style="margin-top:10px;line-height:1.6">
-            Otomatik olarak donanımı algılar (Yerel GPU / Ekran Kartsız VDS): <strong>Java 21 + Node 24 + Python 3.12 + FFmpeg + (VDS ise) Mesa3D Software OpenGL 4.5 + Bağımsız QLineBotLauncher v2.0 + Shaderlar + PaperMC 1.21.4 + QLineCam + 7/24 Otopilot + Masaüstü Kısayolu</strong> kurar ve paneli tarayıcıda açar.
+          <div class="bio-box" id="vdsCmdBox">QLineMC-TekTik-Kurulum.bat   (veya PowerShell: powershell -ExecutionPolicy Bypass -File ".\install.ps1" -AutoLaunch)</div>
+          <div class="muted" id="vdsCmdDesc" style="margin-top:10px;line-height:1.6">
+            <strong>Windows PC / Server VDS:</strong> Donanımı otomatik algılar (GPU'suz VDS ise Mesa3D llvmpipe kurar), Java 21 + Node + Python + FFmpeg + QLineBotLauncher v2.0 + Shaderlar + PaperMC + QLineCam + Masaüstü Kısayolu kurar ve paneli açar.
           </div>
         </div>
       </section>

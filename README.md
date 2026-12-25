@@ -10,14 +10,24 @@ Klasör içindeki **`QLineMC-TekTik-Kurulum.bat`** dosyasına çift tıklayın.
 - VDS ise **Mesa3D llvmpipe (Software OpenGL 4.5)** kurar, yerel GPU PC ise atlar.
 - Python/Node bağımlılıklarını, FFmpeg (`IMAGEIO_FFMPEG_EXE`), bağımsız `QLineBotLauncher v2.0`, shader'ları, PaperMC 1.21.4 + `QLineCam.jar` eklentisini kurar, masaüstüne **`QLineMC Studio Panel`** kısayolu oluşturur, 10/10 sağlık testini çalıştırır ve **http://localhost:3845** panelini otomatik açar.
 
-### 2. Tek Komut (PowerShell)
+### 2. Tek Komut (Windows PowerShell)
 ```powershell
 git clone <REPO_URL> qlinemc-social-hub
 cd qlinemc-social-hub
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -AutoLaunch
 ```
 
-### 3. Sonraki Açılışlar (Tek Tık)
+### 3. Ubuntu 22.04 / 24.04 GPU'suz VDS Tek-Komut Kurulum (Önerilen VDS!)
+```bash
+git clone <REPO_URL> qlinemc-social-hub
+cd qlinemc-social-hub
+chmod +x install-ubuntu.sh && sudo ./install-ubuntu.sh
+```
+- **Sıfır siyah ekran:** `Xvfb :99` (9:16 sanal dikey monitör) + yerleşik **Mesa `llvmpipe`** (`LIBGL_ALWAYS_SOFTWARE=1`) + `xdotool` + FFmpeg `x11grab` otomatik kurulur.
+- **3 adet 7/24 `systemd` servisi:** `qlinemc-xvfb`, `qlinemc-panel` (`http://<VDS-IP>:3845`) ve `qlinemc-autopilot` sistem açılışında otomatik başlar.
+- `.env` dosyasına `GEMINI_API_KEY` ekleyip `sudo systemctl restart qlinemc-panel qlinemc-autopilot` demeniz yeterlidir.
+
+### 4. Sonraki Açılışlar (Tek Tık)
 Masaüstündeki **`QLineMC Studio Panel`** kısayoluna veya **`QLineMC-Baslat.bat`** dosyasına çift tıklayın — Panel (`3845`) + 7/24 Otopilot servisi arka planda açılır ve tarayıcı otomatik yönlenir.
 
 ## Soft-Flow Studio UX v2.0 Özellikleri
