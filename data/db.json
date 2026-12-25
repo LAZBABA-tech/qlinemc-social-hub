@@ -479,6 +479,93 @@
   ],
   "videos": [
     {
+      "id": "vid-studio-01",
+      "title": "Kış Kalesi Köprüsünde Koordinatlı Piston Tuzağı!",
+      "pillarId": "trappvp",
+      "format": "skit",
+      "gameMode": "TrapPvP",
+      "status": "Render Hazır",
+      "targetChannels": [
+        "ch-trap-tt",
+        "ch-trap-ig",
+        "ch-trap-yt"
+      ],
+      "hook": "Kış Kalesi köprüsünde koşan tam set Netherite oyuncu piston tuzağına düştü!",
+      "scriptText": "QLineMC Kış Kalesi TrapPvP köprüsünde tam set Netherite ZenginPvP koşarken gizli piston tuzağı açıldı ve 30 blok aşağı ganimet tapınağına düştü!",
+      "caption": "Kış Kalesi Köprüsünde Koordinatlı Piston Tuzağı! ❄️🪤\n\nSen olsan bu tuzaktan kurtulabilir miydin? Yorumlara yaz 👇\n\n🎮 IP: play.qlinemc.net\n#minecraft #trappvp #minecraftpvp #qlinemc #fyp",
+      "captionInstagram": "Kış Kalesi Köprüsünde Koordinatlı Piston Tuzağı! ❄️🪤 Sen olsan bu tuzaktan kurtulabilir miydin? Yorumlara yaz 👇 Sunucu: QLineMC #minecraft #trappvp #minecraftpvp #qlinemc #fyp",
+      "hashtags": [
+        "#minecraft",
+        "#trappvp",
+        "#minecraftpvp",
+        "#qlinemc",
+        "#fyp"
+      ],
+      "badgeTop": "PLAY.QLINEMC.NET",
+      "badgeSub": "QLINEMC TRAPPVP",
+      "canlandirma": true,
+      "outputFile": "/outputs/qlinemc_v1_kis_kalesi_tuzak_1798211595.mp4",
+      "createdAt": "2026-12-25T18:17:17Z"
+    },
+    {
+      "id": "vid-studio-02",
+      "title": "GLADYATÖR ARENASINDA 1V1 DUELLO!",
+      "pillarId": "pvp",
+      "format": "pvp_promo",
+      "gameMode": "BoxPvP",
+      "status": "Render Hazır",
+      "targetChannels": [
+        "ch-pvp-tt",
+        "ch-pvp-ig",
+        "ch-pvp-yt"
+      ],
+      "hook": "QLineMC kolizyumunda nefes kesen kapışma!",
+      "scriptText": "Gladyatör arenasındayız! Zümrüt blokların üzerinde rakibiyle yüzleşen savaşçı hamle yapmaya hazırlanıyor. Kuvars sütunlar ve alevli kuleler arasında taktiksel hareketler! Kim bu kapışmadan galip çıkacak? QLineMC BoxPvP sunucusunda rekabetin doruk noktası! Sen de hemen yerini al ve kılıcını kuşan!",
+      "caption": "QLineMC Gladyatör arenasında nefes kesen 1v1 kapışma! Sen kimin kazanacağını düşünüyorsun? ⚔️🔥\n\nIP: play.qlinemc.net\n#minecraft #boxpvp #minecraftpvp #qlinemc #fyp #gladiator",
+      "captionInstagram": "QLineMC Gladyatör arenasında nefes kesen 1v1 kapışma! Sen kimin kazanacağını düşünüyorsun? Savaşta sen olsan hangi taktiği seçerdin? Yorumlarda buluşalım! Sunucu: QLineMC BoxPvP #minecraft #boxpvp #minecraftpvp #qlinemc #fyp #gladiator",
+      "hashtags": [
+        "#minecraft",
+        "#boxpvp",
+        "#minecraftpvp",
+        "#qlinemc",
+        "#fyp"
+      ],
+      "badgeTop": "PLAY.QLINEMC.NET",
+      "badgeSub": "QLINEMC BOXPVP",
+      "canlandirma": false,
+      "outputFile": "/outputs/qlinemc_v2_gladyator_duello_final.mp4",
+      "createdAt": "2026-12-25T18:46:30Z"
+    },
+    {
+      "id": "vid-studio-03",
+      "title": "Zengin vs Fakir Bölüm 1: Kızıltaşlı Köprü",
+      "pillarId": "stories",
+      "format": "rich_vs_poor",
+      "gameMode": "TrapPvP",
+      "status": "Render Hazır",
+      "targetChannels": [
+        "ch-story-tt",
+        "ch-story-ig",
+        "ch-story-yt"
+      ],
+      "hook": "Altın malikaneden çıkan zengin, kızıltaşlı köprüden geçerken ne bekliyor?",
+      "scriptText": "Altın çatılı elmas malikaneden çıkan ZenginPvP, elmas kılıcıyla kızıltaşlı tahta köprüye adım atıyor! Kırmızı hediye kutusunun başındaki DestekPvP onu karşılıyor, ardından evin içinde tuzakçıyla karşılaşıyor! Toprak evin altında ikili yüzleşirken, köprüdeki basınç plakası büyük bir tuzağın sinyalini veriyor! Devasa altın evle küçük kulübenin savaşı başlıyor, sen de hemen QLineMC TrapPvP sunucusuna katıl!",
+      "caption": "ZenginPvP altın malikanesinden çıkıp kızıltaşlı köprüden geçerek toprak eve girdi! Sizce o kırmızı hediye kutusundan ne çıkacak? Yorumlara yazın! IP: play.qlinemc.net #minecraft #trappvp #minecraftpvp #qlinemc #fyp",
+      "captionInstagram": "ZenginPvP altın malikanesinden çıkıp kızıltaşlı köprüden geçerek toprak eve girdi! Sizce o kırmızı hediye kutusundan ne çıkacak, yoksa köprüdeki basınç plakası mı patlayacak? Yorumlara yazın! Sunucu: QLineMC #minecraft #trappvp #minecraftpvp #qlinemc #fyp",
+      "hashtags": [
+        "#minecraft",
+        "#trappvp",
+        "#minecraftpvp",
+        "#qlinemc",
+        "#fyp"
+      ],
+      "badgeTop": "PLAY.QLINEMC.NET",
+      "badgeSub": "QLINEMC TRAPPVP",
+      "canlandirma": true,
+      "outputFile": "/outputs/qlinemc_v3_zengin_vs_fakir_final.mp4",
+      "createdAt": "2026-12-25T18:47:40Z"
+    },
+    {
       "id": "vid-1798126400",
       "title": "Köprüdeki Dev Piston Tuzağı Açıldı!",
       "pillarId": "trappvp",

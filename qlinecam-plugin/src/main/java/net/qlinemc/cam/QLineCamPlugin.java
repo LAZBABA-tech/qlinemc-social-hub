@@ -124,6 +124,26 @@ public class QLineCamPlugin extends JavaPlugin {
                 {2.0, -48.0, -3.5, 0.5, -57.0, 0.5},
                 {-4.0, -54.0, 4.0, 0.5, -57.0, 0.5}
             };
+        } else if (pathType.equals("duel")) {
+            // Bolge 2 (X=60, Y=-45, Z=0): Gladyator PvP Duello Kolizyumu 360 yakin aksiyon takibi
+            keyframes = new double[][]{
+                {70.0, -39.5, -10.0, 60.0, -43.5, 0.0},
+                {71.5, -41.0, 4.0, 60.0, -43.5, 0.0},
+                {61.0, -40.5, 11.5, 60.0, -43.5, 0.0},
+                {49.5, -41.0, 4.0, 60.0, -43.5, 0.0},
+                {51.0, -37.0, -10.0, 60.0, -43.0, 0.0},
+                {66.0, -33.0, -13.0, 60.0, -43.0, 0.0}
+            };
+        } else if (pathType.equals("richpoor")) {
+            // Bolge 3 (X=-60, Y=-45, Z=0): Zengin Malikane vs Fakir Kulube & Pusu Koprusu
+            keyframes = new double[][]{
+                {-50.0, -38.0, -13.0, -60.0, -42.0, -8.0},
+                {-52.0, -40.5, -2.0, -60.0, -43.0, 0.0},
+                {-53.0, -41.5, 6.0, -60.0, -43.5, 7.0},
+                {-67.0, -40.0, 9.0, -60.0, -43.0, 0.0},
+                {-68.0, -36.5, -9.0, -60.0, -42.0, -4.0},
+                {-50.0, -32.0, -14.0, -60.0, -42.0, 0.0}
+            };
         } else if (pathType.equals("trappvp")) {
             // 1. Kopru yan yakin takip -> 2. Tuzak ustu gerilim -> 3. Cukura hizli dalis -> 4. Ganimet odasi pan -> 5. Epik kanyon yukselisi
             keyframes = new double[][]{
