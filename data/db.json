@@ -1,0 +1,714 @@
+{
+  "serverInfo": {
+    "name": "QLineMC",
+    "ip": "play.qlinemc.net",
+    "website": "https://qlinemc.net",
+    "discord": "discord.gg/qlinemc",
+    "versions": "Java 1.8 - 1.21+ & Cross-Play",
+    "modes": [
+      "TrapPvP",
+      "BoxPvP",
+      "Practice",
+      "GensPvP",
+      "Parkour"
+    ],
+    "tagline": "Yeni Nesil Türk Minecraft TrapPvP & PvP Sunucu Ağı • Tuzaklar, Arenalar & Özel Ekonomi"
+  },
+  "pillars": [
+    {
+      "id": "main",
+      "name": "QLineMC Resmi",
+      "badge": "ANA MARKA",
+      "color": "#10d98a",
+      "format": "record_story",
+      "gameMode": "TrapPvP",
+      "description": "Sunucu duyuruları, yeni sezon fragmanları, büyük TrapPvP etkinlikleri ve viral vitrin videoları."
+    },
+    {
+      "id": "trappvp",
+      "name": "QLineMC TrapPvP",
+      "badge": "TRAPPVP & TUZAK",
+      "color": "#ef4444",
+      "format": "skit",
+      "gameMode": "TrapPvP",
+      "description": "17-25 sn TrapPvP tuzak skeçleri (Canlandırma), dev tuzak düşürme anları ve ganimet patlamaları."
+    },
+    {
+      "id": "pvp",
+      "name": "QLineMC PvP",
+      "badge": "BOXPVP & PRACTICE",
+      "color": "#f97316",
+      "format": "pvp_promo",
+      "gameMode": "BoxPvP",
+      "description": "BoxPvP, TrapPvP, Practice ve GensPvP kombo kesitleri + doğrudan oyuncu çeken PvP kancaları."
+    },
+    {
+      "id": "stories",
+      "name": "QLineMC Hikayeler",
+      "badge": "ZENGİN vs FAKİR",
+      "color": "#facc15",
+      "format": "rich_vs_poor",
+      "gameMode": "TrapPvP",
+      "description": "Bölümlü Zengin vs Fakir TrapPvP dizileri ve AI sinematik Minecraft rol yapma hikayeleri."
+    },
+    {
+      "id": "guides",
+      "name": "QLineMC Rehber",
+      "badge": "TUZAK REHBERİ",
+      "color": "#a855f7",
+      "format": "guide",
+      "gameMode": "TrapPvP",
+      "description": "En ölümcül TrapPvP tuzak kurma rehberleri, ilk 10 dakika gelişim taktikleri ve oyuncu rekorları."
+    }
+  ],
+  "channels": [
+    {
+      "id": "ch-main-tt",
+      "pillarId": "main",
+      "platform": "TikTok",
+      "name": "QLineMC",
+      "handle": "@qlinemc",
+      "url": "https://www.tiktok.com/@qlinemc",
+      "status": "Kurulum Bekliyor",
+      "ownerEmail": "",
+      "credentialRef": "Vault / QLineMC-01",
+      "apiConnected": false,
+      "bio": "👑 Türkiye'nin Yeni Nesil Minecraft Sunucusu\n⚔️ TrapPvP • BoxPvP • Practice • GensPvP\n🎮 IP: play.qlinemc.net",
+      "postingSchedule": "Her gün 19:00",
+      "hashtags": [
+        "#minecraft",
+        "#trappvp",
+        "#qlinemc",
+        "#minecrafttürkiye",
+        "#fyp"
+      ],
+      "metrics": {
+        "followers": 0,
+        "views": 0,
+        "likes": 0,
+        "videosPublished": 0
+      },
+      "notes": "Ana resmi marka kanalı. En güçlü TrapPvP viral klipleri burada test edilir."
+    },
+    {
+      "id": "ch-main-ig",
+      "pillarId": "main",
+      "platform": "Instagram",
+      "name": "QLineMC Official",
+      "handle": "@qlinemc.official",
+      "url": "https://www.instagram.com/qlinemc.official",
+      "status": "Kurulum Bekliyor",
+      "ownerEmail": "",
+      "credentialRef": "Vault / QLineMC-02",
+      "apiConnected": false,
+      "bio": "👑 Yeni Nesil Türk Minecraft Sunucu Ağı\n⚔️ TrapPvP • BoxPvP • Practice\n🎮 Java & Bedrock • Giriş bilgisi öne çıkanlarda",
+      "postingSchedule": "Her gün 19:30",
+      "hashtags": [
+        "#minecraft",
+        "#trappvp",
+        "#qlinemc",
+        "#minecrafttürkiye",
+        "#reels"
+      ],
+      "metrics": {
+        "followers": 0,
+        "views": 0,
+        "likes": 0,
+        "videosPublished": 0
+      },
+      "notes": "BAN KORUMASI: Biyografi ve açıklamalarda kesinlikle link/domain yazılmaz."
+    },
+    {
+      "id": "ch-main-yt",
+      "pillarId": "main",
+      "platform": "YouTube",
+      "name": "QLineMC",
+      "handle": "@QLineMC",
+      "url": "https://www.youtube.com/@QLineMC",
+      "status": "Kurulum Bekliyor",
+      "ownerEmail": "",
+      "credentialRef": "Vault / QLineMC-03",
+      "apiConnected": false,
+      "bio": "QLineMC Resmi YouTube Kanalı! TrapPvP, BoxPvP, Practice ve özel arena maceraları. IP: play.qlinemc.net",
+      "postingSchedule": "Her gün 20:00",
+      "hashtags": [
+        "#minecraft",
+        "#trappvp",
+        "#shorts",
+        "#qlinemc"
+      ],
+      "metrics": {
+        "followers": 0,
+        "views": 0,
+        "likes": 0,
+        "videosPublished": 0
+      },
+      "notes": "Shorts + sezon tanıtım fragmanları."
+    },
+    {
+      "id": "ch-trap-tt",
+      "pillarId": "trappvp",
+      "platform": "TikTok",
+      "name": "QLineMC TrapPvP",
+      "handle": "@qlinemc.trappvp",
+      "url": "https://www.tiktok.com/@qlinemc.trappvp",
+      "status": "Kurulum Bekliyor",
+      "ownerEmail": "",
+      "credentialRef": "Vault / QLineMC-04",
+      "apiConnected": false,
+      "bio": "🪤 QLineMC TrapPvP Tuzak & Ganimet Anları\n⚔️ Kur, Düşür, Loot'u Kap!\n🎮 play.qlinemc.net",
+      "postingSchedule": "Her gün 17:30",
+      "hashtags": [
+        "#minecraft",
+        "#trappvp",
+        "#minecraftpvp",
+        "#qlinemc",
+        "#fyp"
+      ],
+      "metrics": {
+        "followers": 0,
+        "views": 0,
+        "likes": 0,
+        "videosPublished": 0
+      },
+      "notes": "17-25 sn yüksek gerilimli TrapPvP tuzak skeçleri (Canlandırma) ve ganimet kesitleri."
+    },
+    {
+      "id": "ch-trap-ig",
+      "pillarId": "trappvp",
+      "platform": "Instagram",
+      "name": "QLineMC TrapPvP",
+      "handle": "@qlinemc.trappvp",
+      "url": "https://www.instagram.com/qlinemc.trappvp",
+      "status": "Kurulum Bekliyor",
+      "ownerEmail": "",
+      "credentialRef": "Vault / QLineMC-05",
+      "apiConnected": false,
+      "bio": "🪤 En Efsane TrapPvP Tuzakları & PvP Kesitleri\n⚔️ QLineMC Topluluk Sayfası",
+      "postingSchedule": "Her gün 18:00",
+      "hashtags": [
+        "#trappvp",
+        "#minecraftpvp",
+        "#qlinemc",
+        "#reels"
+      ],
+      "metrics": {
+        "followers": 0,
+        "views": 0,
+        "likes": 0,
+        "videosPublished": 0
+      },
+      "notes": "BAN KORUMASI: Link/domain yok. Filigransız TrapPvP Reels paylaşımı."
+    },
+    {
+      "id": "ch-trap-yt",
+      "pillarId": "trappvp",
+      "platform": "YouTube",
+      "name": "QLineMC TrapPvP",
+      "handle": "@QLineMCTrapPvP",
+      "url": "https://www.youtube.com/@QLineMCTrapPvP",
+      "status": "Kurulum Bekliyor",
+      "ownerEmail": "",
+      "credentialRef": "Vault / QLineMC-06",
+      "apiConnected": false,
+      "bio": "QLineMC TrapPvP tuzak skeçleri, en büyük ganimet düşürme anları ve arena savaşları! IP: play.qlinemc.net",
+      "postingSchedule": "Her gün 18:30",
+      "hashtags": [
+        "#trappvp",
+        "#shorts",
+        "#qlinemc",
+        "#minecraft"
+      ],
+      "metrics": {
+        "followers": 0,
+        "views": 0,
+        "likes": 0,
+        "videosPublished": 0
+      },
+      "notes": "Shorts algoritmasına uygun hızlı kancalı TrapPvP klipleri."
+    },
+    {
+      "id": "ch-pvp-tt",
+      "pillarId": "pvp",
+      "platform": "TikTok",
+      "name": "QLineMC PvP",
+      "handle": "@qlinemc.pvp",
+      "url": "https://www.tiktok.com/@qlinemc.pvp",
+      "status": "Kurulum Bekliyor",
+      "ownerEmail": "",
+      "credentialRef": "Vault / QLineMC-07",
+      "apiConnected": false,
+      "bio": "⚔️ TrapPvP • BoxPvP • Practice • GensPvP\n🔥 Sıfır Lag Türk PvP Arenası\n🎮 play.qlinemc.net",
+      "postingSchedule": "Her gün 16:00",
+      "hashtags": [
+        "#minecraft",
+        "#minecraftpvp",
+        "#boxpvp",
+        "#trappvp",
+        "#qlinemc"
+      ],
+      "metrics": {
+        "followers": 0,
+        "views": 0,
+        "likes": 0,
+        "videosPublished": 0
+      },
+      "notes": "'Türk PvP Sunucusu Arıyorsan Buna Bak' formatının ana kanalı."
+    },
+    {
+      "id": "ch-pvp-ig",
+      "pillarId": "pvp",
+      "platform": "Instagram",
+      "name": "QLineMC PvP",
+      "handle": "@qlinemc.pvp",
+      "url": "https://www.instagram.com/qlinemc.pvp",
+      "status": "Kurulum Bekliyor",
+      "ownerEmail": "",
+      "credentialRef": "Vault / QLineMC-08",
+      "apiConnected": false,
+      "bio": "⚔️ QLineMC TrapPvP & BoxPvP Arena Klipleri\n🏆 Her Hafta PvP Turnuvası",
+      "postingSchedule": "Her gün 16:30",
+      "hashtags": [
+        "#minecraftpvp",
+        "#boxpvp",
+        "#trappvp",
+        "#qlinemc",
+        "#reels"
+      ],
+      "metrics": {
+        "followers": 0,
+        "views": 0,
+        "likes": 0,
+        "videosPublished": 0
+      },
+      "notes": "BAN KORUMASI: Link/domain yok. Hızlı kombo editleri ve 1v1 düello kesitleri."
+    },
+    {
+      "id": "ch-pvp-yt",
+      "pillarId": "pvp",
+      "platform": "YouTube",
+      "name": "QLineMC PvP",
+      "handle": "@QLineMCPvP",
+      "url": "https://www.youtube.com/@QLineMCPvP",
+      "status": "Kurulum Bekliyor",
+      "ownerEmail": "",
+      "credentialRef": "Vault / QLineMC-09",
+      "apiConnected": false,
+      "bio": "QLineMC TrapPvP, BoxPvP, Practice ve GensPvP Shorts kanalı. IP: play.qlinemc.net",
+      "postingSchedule": "Her gün 17:00",
+      "hashtags": [
+        "#minecraftpvp",
+        "#trappvp",
+        "#shorts",
+        "#qlinemc"
+      ],
+      "metrics": {
+        "followers": 0,
+        "views": 0,
+        "likes": 0,
+        "videosPublished": 0
+      },
+      "notes": "PvP montaj Shorts + turnuva özetleri."
+    },
+    {
+      "id": "ch-story-tt",
+      "pillarId": "stories",
+      "platform": "TikTok",
+      "name": "QLineMC Hikayeler",
+      "handle": "@qlinemc.hikaye",
+      "url": "https://www.tiktok.com/@qlinemc.hikaye",
+      "status": "Kurulum Bekliyor",
+      "ownerEmail": "",
+      "credentialRef": "Vault / QLineMC-10",
+      "apiConnected": false,
+      "bio": "🎬 Zengin vs Fakir TrapPvP Dizileri\n✨ Tüm Bölümler QLineMC'de!\n🎮 play.qlinemc.net",
+      "postingSchedule": "Her gün 20:30",
+      "hashtags": [
+        "#minecraft",
+        "#zenginvsfakir",
+        "#trappvp",
+        "#qlinemc",
+        "#keşfet"
+      ],
+      "metrics": {
+        "followers": 0,
+        "views": 0,
+        "likes": 0,
+        "videosPublished": 0
+      },
+      "notes": "@craftavia'nın 70.6K izlenen Zengin vs Fakir serisinin TrapPvP versiyonu."
+    },
+    {
+      "id": "ch-story-ig",
+      "pillarId": "stories",
+      "platform": "Instagram",
+      "name": "QLineMC Hikayeler",
+      "handle": "@qlinemc.hikaye",
+      "url": "https://www.instagram.com/qlinemc.hikaye",
+      "status": "Kurulum Bekliyor",
+      "ownerEmail": "",
+      "credentialRef": "Vault / QLineMC-11",
+      "apiConnected": false,
+      "bio": "🎬 Minecraft Zengin vs Fakir Bölümleri\n⚔️ TrapPvP Mini Dizileri • QLineMC",
+      "postingSchedule": "Her gün 21:00",
+      "hashtags": [
+        "#zenginvsfakir",
+        "#minecrafthikaye",
+        "#trappvp",
+        "#qlinemc",
+        "#reels"
+      ],
+      "metrics": {
+        "followers": 0,
+        "views": 0,
+        "likes": 0,
+        "videosPublished": 0
+      },
+      "notes": "BAN KORUMASI: Link/domain yok. Bölümlü dizilerle takipçi ve kaydetme büyütür."
+    },
+    {
+      "id": "ch-story-yt",
+      "pillarId": "stories",
+      "platform": "YouTube",
+      "name": "QLineMC Hikayeler",
+      "handle": "@QLineMCHikaye",
+      "url": "https://www.youtube.com/@QLineMCHikaye",
+      "status": "Kurulum Bekliyor",
+      "ownerEmail": "",
+      "credentialRef": "Vault / QLineMC-12",
+      "apiConnected": false,
+      "bio": "QLineMC TrapPvP evreninde geçen Zengin vs Fakir ve Minecraft kısa dizileri! IP: play.qlinemc.net",
+      "postingSchedule": "Her gün 21:30",
+      "hashtags": [
+        "#zenginvsfakir",
+        "#trappvp",
+        "#shorts",
+        "#qlinemc"
+      ],
+      "metrics": {
+        "followers": 0,
+        "views": 0,
+        "likes": 0,
+        "videosPublished": 0
+      },
+      "notes": "Oynatma listeleri halinde Bölüm 1-2-3... serileri."
+    },
+    {
+      "id": "ch-guide-tt",
+      "pillarId": "guides",
+      "platform": "TikTok",
+      "name": "QLineMC Rehber",
+      "handle": "@qlinemc.rehber",
+      "url": "https://www.tiktok.com/@qlinemc.rehber",
+      "status": "Kurulum Bekliyor",
+      "ownerEmail": "",
+      "credentialRef": "Vault / QLineMC-13",
+      "apiConnected": false,
+      "bio": "📘 TrapPvP Tuzak Rehberleri • Rekorlar • Taktikler\n🎮 play.qlinemc.net",
+      "postingSchedule": "Her gün 15:00",
+      "hashtags": [
+        "#trappvp",
+        "#minecraftrehber",
+        "#minecraftsunucu",
+        "#qlinemc",
+        "#fyp"
+      ],
+      "metrics": {
+        "followers": 0,
+        "views": 0,
+        "likes": 0,
+        "videosPublished": 0
+      },
+      "notes": "Kaydetme oranı yüksek 3 adımlı TrapPvP tuzak rehberleri."
+    },
+    {
+      "id": "ch-guide-ig",
+      "pillarId": "guides",
+      "platform": "Instagram",
+      "name": "QLineMC Rehber",
+      "handle": "@qlinemc.rehber",
+      "url": "https://www.instagram.com/qlinemc.rehber",
+      "status": "Kurulum Bekliyor",
+      "ownerEmail": "",
+      "credentialRef": "Vault / QLineMC-14",
+      "apiConnected": false,
+      "bio": "📘 TrapPvP Tuzak Taktikleri & Liderlik Rekorları\n🔥 QLineMC Rehber Sayfası",
+      "postingSchedule": "Her gün 15:30",
+      "hashtags": [
+        "#minecraftrehber",
+        "#trappvp",
+        "#minecrafttürkiye",
+        "#qlinemc",
+        "#reels"
+      ],
+      "metrics": {
+        "followers": 0,
+        "views": 0,
+        "likes": 0,
+        "videosPublished": 0
+      },
+      "notes": "BAN KORUMASI: Link/domain yok. Kısa taktik Reels paylaşımları."
+    },
+    {
+      "id": "ch-guide-yt",
+      "pillarId": "guides",
+      "platform": "YouTube",
+      "name": "QLineMC Rehber",
+      "handle": "@QLineMCRehber",
+      "url": "https://www.youtube.com/@QLineMCRehber",
+      "status": "Kurulum Bekliyor",
+      "ownerEmail": "",
+      "credentialRef": "Vault / QLineMC-15",
+      "apiConnected": false,
+      "bio": "QLineMC TrapPvP nasıl oynanır? En gizli tuzak kurma rehberleri ve BoxPvP taktikleri. IP: play.qlinemc.net",
+      "postingSchedule": "Her gün 16:00",
+      "hashtags": [
+        "#trappvp",
+        "#minecraftrehber",
+        "#shorts",
+        "#qlinemc"
+      ],
+      "metrics": {
+        "followers": 0,
+        "views": 0,
+        "likes": 0,
+        "videosPublished": 0
+      },
+      "notes": "Arama trafiği (SEO) odaklı 'TrapPvP nasıl oynanır / tuzak nasıl kurulur' videoları."
+    }
+  ],
+  "videos": [
+    {
+      "id": "vid-1798126400",
+      "title": "Köprüdeki Dev Piston Tuzağı Açıldı!",
+      "pillarId": "trappvp",
+      "format": "skit",
+      "gameMode": "TrapPvP",
+      "status": "Render Hazır",
+      "targetChannels": [
+        "ch-trap-tt",
+        "ch-trap-ig",
+        "ch-trap-yt"
+      ],
+      "hook": "Bu köprüde attığın her adım seni tuzağa götürebilir!",
+      "scriptText": "Netherite zırhlı oyuncu taş köprüde koşarken kızıltaşlı piston tuzağını geçiyor! Karşısında elmas kazmalı demir zırhlı rakiple yüz yüze geliyor, kıvılcımlar havada uçuşuyor. Alttan baktığında köprünün ortasındaki obsidyen çerçeveli dev tuzak deliği tamamen açılmış! Aşağıda lav havuzunun yanında zümrüt çerçeveli ganimet alanı ve düşen eşyalar bekliyor. Bu efsane köprü tuzaklarını kurmak ve heyecanı yaşamak için QLineMC TrapPvP'ye katıl!",
+      "caption": "Köprünün ortasına gizlenmiş dev piston tuzağını fark edebilir miydin? 👇🔥 Sen olsan nasıl bir tuzak kurardın? IP: play.qlinemc.net #minecraft #trappvp #minecraftpvp #qlinemc #fyp",
+      "captionInstagram": "Taş köprünün tam ortasındaki dev piston tuzağını geçebilir miydin? 👇🔥 Aşağıda zümrüt çerçeveli ganimet alanı ve lav havuzu bekliyor! Sen olsan nasıl bir tuzak kurardın? Sunucu: QLineMC #minecraft #trappvp #minecraftpvp #qlinemc #fyp",
+      "hashtags": [
+        "#minecraft",
+        "#trappvp",
+        "#minecraftpvp",
+        "#qlinemc",
+        "#fyp"
+      ],
+      "badgeTop": "PLAY.QLINEMC.NET",
+      "badgeSub": "QLINEMC TRAPPVP",
+      "canlandirma": true,
+      "outputFile": "/outputs/qlinemc_real_mc_trappvp_1798126343.mp4",
+      "createdAt": "2026-12-24T15:33:20Z"
+    },
+    {
+      "id": "vid-001",
+      "title": "Tam Set Netherite Oyuncuyu Tek Piston Tuzağıyla Düşürdüm!",
+      "pillarId": "trappvp",
+      "format": "skit",
+      "gameMode": "TrapPvP",
+      "status": "Render Hazır",
+      "targetChannels": [
+        "ch-trap-tt",
+        "ch-trap-ig",
+        "ch-trap-yt"
+      ],
+      "hook": "Sunucunun en zengin tam set Netherite oyuncusu tuzağıma tek adımda düştü!",
+      "scriptText": "Sunucunun en zengin tam set Netherite oyuncusu benim gizli tuzağıma tek adımda düştü! Çimenin altına tek bir piston ve basınç plakası sakladım. Elmas kılıcıyla bana koşarken bir anda zemin açıldı! Otuz blok aşağı uçtu, bütün Netherite seti ve büyülü totemleri bana kaldı! Böyle tuzaklar kurmak için QLineMC TrapPvP'ye gel!",
+      "caption": "Tam Set Netherite Oyuncuyu Tek Piston Tuzağıyla Düşürdüm! 🪤⚔️\n\nSen olsan bu ganimeti geri verir miydin yoksa direkt kasaya mı atardın? Yorumlara yaz 👇\n\n🎮 Sunucu: QLineMC (TrapPvP • BoxPvP • Practice)\n\n#minecraft #trappvp #minecraftpvp #qlinemc #fyp",
+      "hashtags": [
+        "#minecraft",
+        "#trappvp",
+        "#minecraftpvp",
+        "#qlinemc",
+        "#fyp"
+      ],
+      "badgeTop": "PLAY.QLINEMC.NET",
+      "badgeSub": "QLINEMC TRAPPVP",
+      "canlandirma": true,
+      "videoPrompt": "Vertical 9:16 3D Minecraft TrapPvP Complementary Shaders multi-scene cinematic skit",
+      "outputFile": "/outputs/qlinemc_pro_trappvp_tuzak.mp4",
+      "scheduledFor": "2026-12-25 17:30",
+      "createdAt": "2026-12-24T02:06:00Z"
+    },
+    {
+      "id": "vid-002",
+      "title": "Türk Minecraft TrapPvP Sunucusu Arıyorsan Buna Bak",
+      "pillarId": "pvp",
+      "format": "pvp_promo",
+      "gameMode": "TrapPvP",
+      "status": "Senaryo Hazır",
+      "targetChannels": [
+        "ch-pvp-tt",
+        "ch-pvp-ig",
+        "ch-pvp-yt"
+      ],
+      "hook": "Türk Minecraft TrapPvP sunucusu arıyorsan hemen dur ve buna bak.",
+      "scriptText": "Türk Minecraft TrapPvP sunucusu arıyorsan hemen dur ve buna bak. QLineMC'de sıfır lag TrapPvP arenaları, gizli redstone tuzakları, BoxPvP ve rekabetçi Practice seni bekliyor. Kendi tuzağını kur, tam set rakipleri tek hamlede indir, sıralamada zirveye çık. QLineMC'ye hemen katıl!",
+      "caption": "Türk Minecraft TrapPvP Sunucusu Arıyorsan Buna Bak ⚔️🪤\n\nTrapPvP mi yoksa BoxPvP mi? Tarafını yorumlara yaz 👇\n\n🎮 Sunucu: QLineMC\n\n#minecraft #trappvp #minecraftpvp #boxpvp #qlinemc",
+      "hashtags": [
+        "#minecraft",
+        "#trappvp",
+        "#minecraftpvp",
+        "#boxpvp",
+        "#qlinemc"
+      ],
+      "badgeTop": "PLAY.QLINEMC.NET",
+      "badgeSub": "QLINEMC TRAPPVP",
+      "canlandirma": false,
+      "videoPrompt": "Vertical 9:16 high-energy Minecraft TrapPvP arena fight with glowing enchanted netherite swords and piston traps",
+      "outputFile": "",
+      "scheduledFor": "2026-12-25 16:00",
+      "createdAt": "2026-12-24T01:41:00Z"
+    },
+    {
+      "id": "vid-003",
+      "title": "Zengin vs Fakir TrapPvP Bölüm 1: İlk Tuzak",
+      "pillarId": "stories",
+      "format": "rich_vs_poor",
+      "gameMode": "TrapPvP",
+      "status": "Senaryo Hazır",
+      "targetChannels": [
+        "ch-story-tt",
+        "ch-story-ig",
+        "ch-story-yt"
+      ],
+      "hook": "Aynı TrapPvP arenası, ama biri tam Netherite diğeri tahta kılıçla başladı.",
+      "scriptText": "Aynı TrapPvP arenası, ama biri tam Netherite diğeri sadece tahta kılıç ve iki pistonla başladı. Zengin oyuncu herkesi ezerken, fakir oyuncu köprünün altına kimsenin fark etmediği bir ölüm çukuru kurdu. Bir sonraki bölümde sunucunun en zengin oyuncusu o çukura yürüyor! İkinci bölüm için takip et, QLineMC TrapPvP'ye gel!",
+      "caption": "Zengin vs Fakir TrapPvP Bölüm 1: İlk Tuzak 🎬🪤\n\n2. bölümde sence kim kazanacak? Zengin mi Fakir mi? Yorumlara yaz 👇\n\n🎮 Sunucu: QLineMC\n\n#minecraft #trappvp #zenginvsfakir #minecrafthikaye #qlinemc",
+      "hashtags": [
+        "#minecraft",
+        "#trappvp",
+        "#zenginvsfakir",
+        "#minecrafthikaye",
+        "#qlinemc"
+      ],
+      "badgeTop": "PLAY.QLINEMC.NET",
+      "badgeSub": "ZENGİN vs FAKİR",
+      "canlandirma": true,
+      "videoPrompt": "Vertical 9:16 Minecraft TrapPvP dramatic split contrast between a wooden trapper hideout and a glowing netherite warrior",
+      "outputFile": "",
+      "scheduledFor": "2026-12-25 20:30",
+      "createdAt": "2026-12-24T01:42:00Z"
+    },
+    {
+      "id": "vid-004",
+      "title": "QLineMC TrapPvP'de Tek Gecede 140 Kill Alan Tuzakçı",
+      "pillarId": "main",
+      "format": "record_story",
+      "gameMode": "TrapPvP",
+      "status": "Fikir",
+      "targetChannels": [
+        "ch-main-tt",
+        "ch-main-ig",
+        "ch-main-yt"
+      ],
+      "hook": "Tek bir gecede TrapPvP sıralamasını altüst eden o rekoru gördün mü?",
+      "scriptText": "Tek bir gecede TrapPvP sıralamasını altüst eden o rekoru gördün mü? QLineMC'de tek bir oyuncu görünmez redstone tuzağıyla tam yüz kırk tam set rakibi düşürdü ve liderlik tablosunda birinci sıraya yerleşti. Bu rekoru kırabilir misin? QLineMC TrapPvP'ye gel ve dene!",
+      "caption": "QLineMC TrapPvP'de Tek Gecede 140 Kill Alan Tuzakçı 🏆\n\nSence bu rekor kaç günde kırılır? Tahminini yoruma yaz 👇\n\n🎮 Sunucu: QLineMC\n\n#minecraft #trappvp #minecrafttürkiye #qlinemc #keşfet",
+      "hashtags": [
+        "#minecraft",
+        "#trappvp",
+        "#minecrafttürkiye",
+        "#qlinemc",
+        "#keşfet"
+      ],
+      "badgeTop": "PLAY.QLINEMC.NET",
+      "badgeSub": "TRAPPVP REKORLARI",
+      "canlandirma": false,
+      "videoPrompt": "Vertical 9:16 cinematic aerial flyover of a massive Minecraft TrapPvP arena castle with traps and bridges",
+      "outputFile": "",
+      "scheduledFor": "2026-12-26 19:00",
+      "createdAt": "2026-12-24T01:43:00Z"
+    },
+    {
+      "id": "vid-005",
+      "title": "QLineMC TrapPvP'de Asla Fark Edilmeyen 3 Tuzak Taktiği",
+      "pillarId": "guides",
+      "format": "guide",
+      "gameMode": "TrapPvP",
+      "status": "Fikir",
+      "targetChannels": [
+        "ch-guide-tt",
+        "ch-guide-ig",
+        "ch-guide-yt"
+      ],
+      "hook": "QLineMC TrapPvP'ye yeni başladıysan bu üç tuzak taktiğini sakın kaçırma.",
+      "scriptText": "QLineMC TrapPvP'ye yeni başladıysan bu üç tuzak taktiğini sakın kaçırma. Bir: dar köprü girişine gizli yapışkan piston koy. İki: rakibi sahte ganimet sandığıyla içeri çek. Üç: düşen rakipten aldığın totemleri hemen güvenli kasana at. QLineMC'de arenaya katıl!",
+      "caption": "QLineMC TrapPvP'de Asla Fark Edilmeyen 3 Tuzak Taktiği 📘🪤\n\nEn sevdiğin tuzak hangisi? Piston mu Lav mı? Yorumlara bırak 👇\n\n🎮 Sunucu: QLineMC\n\n#minecraft #trappvp #minecraftrehber #qlinemc #shorts",
+      "hashtags": [
+        "#minecraft",
+        "#trappvp",
+        "#minecraftrehber",
+        "#qlinemc",
+        "#shorts"
+      ],
+      "badgeTop": "PLAY.QLINEMC.NET",
+      "badgeSub": "TRAPPVP REHBER",
+      "canlandirma": false,
+      "videoPrompt": "Vertical 9:16 crisp Minecraft TrapPvP redstone trap tutorial showcase",
+      "outputFile": "",
+      "scheduledFor": "2026-12-26 15:00",
+      "createdAt": "2026-12-24T01:44:00Z"
+    }
+  ],
+  "competitorAnalysis": {
+    "handle": "@craftavia",
+    "url": "https://www.tiktok.com/@craftavia",
+    "followers": 594,
+    "likes": 5168,
+    "videoCount": "144+",
+    "keyInsight": "Takipçi sayısı düşükken bile 70.6K izlenmeye ulaşmasının sırrı: ilk 2 saniyede merak veya net sayı kancası, 17-35 sn hızlı tempo, sarı kelime vurgulu altyazı, üstte sabit marka rozeti ve yoruma iten ikili soru CTA. Instagram tarafında ise ban riskine karşı açıklama ve bio'larda kesinlikle link/domain kullanılmamalı.",
+    "topVideos": [
+      {
+        "title": "Zengin ve Fakir 1. Bölüm",
+        "views": "70.6K",
+        "duration": "01:00",
+        "format": "Rol Yapma Dizisi"
+      },
+      {
+        "title": "51 dakikada 6 dünya harikası el değiştirdi",
+        "views": "53.5K",
+        "duration": "00:35",
+        "format": "Canlı Harita / Savaş"
+      },
+      {
+        "title": "Türk Minecraft PvP Sunucusu Arıyorsan Buna Bak",
+        "views": "52.0K",
+        "duration": "00:27",
+        "format": "PvP Promo / Rehber"
+      },
+      {
+        "title": "284 zaferin 49’u tek bir oyuncunun",
+        "views": "42.7K",
+        "duration": "00:33",
+        "format": "Rekor & İstatistik"
+      },
+      {
+        "title": "Zengin ve Fakir 2. Bölüm",
+        "views": "12.0K",
+        "duration": "00:55",
+        "format": "Rol Yapma Dizisi"
+      },
+      {
+        "title": "Adada kocaman bir yumurta buldum.",
+        "views": "11.0K",
+        "duration": "00:17",
+        "format": "Skeç (Canlandırma)"
+      }
+    ],
+    "hookTemplates": [
+      "Tam set Netherite oyuncuyu tek piston tuzağıyla düşürdüm!",
+      "Türk Minecraft TrapPvP Sunucusu Arıyorsan Buna Bak",
+      "Tek gecede 140 kill alan gizli TrapPvP tuzağı!",
+      "Zengin vs Fakir TrapPvP Bölüm 1: İlk Tuzak",
+      "QLineMC TrapPvP'de asla fark edilmeyen 3 ölümcül tuzak"
+    ]
+  }
+}

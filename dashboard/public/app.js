@@ -1,0 +1,950 @@
+const state = {
+  db: null,
+  system: null,
+  activeTab: "habitat",
+  editingVideoId: null,
+};
+
+const TAB_TITLES = {
+  habitat: ["QLineMC Otonom Yaşam Alanı (VDS Core)", "Soft-Flow çekirdek ortamı • QLineSoft v1.0 GLSL Shader • Kod Kilitli QLineBotLauncher • GPU'suz Windows Server VDS"],
+  overview: ["Genel Bakış & 5×3 Kanal Matrisi", "QLineMC için TikTok, Instagram Reels ve YouTube Shorts 15 kanallı AI içerik komuta merkezi"],
+  channels: ["15 Kanal Yönetimi", "Tüm kanalların kullanıcı adları, URL, e-posta, kasa referansı, biyografi ve canlı metrikleri"],
+  studio: ["AI Video Stüdyosu", "Gemini ile senaryo oluşturun, resmi QLINE logonuz ve 3.8 TTS ile 9:16 MP4 render alın"],
+  eye: ["Canlı Göz, RCON Kamera & AI Yönetmen", "Gerçek Minecraft (PrismLauncher + Shaders) penceresini görün, RCON ile kamerayı yönetin, AI ile saniye saniye kurgulayın"],
+  calendar: ["İçerik Takvimi & Dağıtım", "15 kanala atanan senaryolar, render çıktıları ve paylaşım durumları"],
+  competitor: ["@craftavia Rakip Analizi", "Canlı tarayıcı incelemesinden çıkarılan kazanan formatlar, izlenme verileri ve kanca şablonları"],
+  infra: ["Altyapı, Repolar & Sub-Skill", "Yerel video üretim motoru, klonlanan açık kaynak repolar ve QLineMC özel becerisi"],
+};
+
+function fmtNum(n) {
+  return new Intl.NumberFormat("tr-TR").format(Number(n || 0));
+}
+
+function escapeHtml(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => el.classList.add("hidden"), 3200);
+}
+
+async function copyText(txt, label = "Kopyalandı") {
+  try {
+    await navigator.clipboard.writeText(txt);
+    toast(`✓ ${label}`);
+  } catch {
+    toast("Kopyalama başarısız");
+  }
+}
+
+function platformBadge(p) {
+  if (p === "TikTok") return `<span class="badge badge-tt">TikTok</span>`;
+  if (p === "Instagram") return `<span class="badge badge-ig">Instagram</span>`;
+  return `<span class="badge badge-yt">YouTube</span>`;
+}
+
+function statusBadge(st) {
+  if (st === "Aktif" || st === "Yayınlandı" || st === "Render Hazır") {
+    return `<span class="badge badge-emerald">${escapeHtml(st)}</span>`;
+  }
+  if (st === "Hazır" || st === "Planlandı" || st === "Senaryo Hazır") {
+    return `<span class="badge badge-gold">${escapeHtml(st)}</span>`;
+  }
+  return `<span class="badge badge-muted">${escapeHtml(st)}</span>`;
+}
+
+function switchTab(tab) {
+  state.activeTab = tab;
+  document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tab}`));
+  const [title, sub] = TAB_TITLES[tab] || ["QLineMC Social Hub", ""];
+  document.getElementById("pageTitle").textContent = title;
+  document.getElementById("pageSubtitle").textContent = sub;
+}
+
+async function loadState() {
+  const res = await fetch("/api/state");
+  const data = await res.json();
+  state.db = data.db;
+  state.system = data.system;
+  renderAll();
+  loadEyeStatus();
+  loadHabitatStatus();
+}
+
+async function loadHabitatStatus() {
+  try {
+    const res = await fetch("/api/habitat/status");
+    const d = await res.json();
+    const l = d.launcher || {};
+    const hw = l.hardware || {};
+    document.getElementById("habitatKpis").innerHTML = `
+      <div class="kpi"><div class="kpi-label">Sunucu / Makine</div><div class="kpi-val" style="font-size:19px">${escapeHtml(d.hostname || "VDS")}</div><div class="kpi-sub">${d.cpus || 0} CPU • ${escapeHtml(d.os || "")}</div></div>
+      <div class="kpi"><div class="kpi-label">Bellek (RAM)</div><div class="kpi-val">${d.ramUsedGB} / ${d.ramTotalGB} GB</div><div class="kpi-sub">Kullanım: %${d.ramPct}</div></div>
+      <div class="kpi"><div class="kpi-label">Ekran Kartı / VDS Modu</div><div class="kpi-val" style="font-size:16px">${hw.vds_gpu_less_detected ? "GPU'suz VDS" : "Yerel GPU"}</div><div class="kpi-sub">Mesa3D: ${hw.mesa_llvmpipe_ready ? "HAZIR" : "VDS Scriptle Kurulur"}</div></div>
+      <div class="kpi"><div class="kpi-label">Özel Shader</div><div class="kpi-val" style="font-size:20px">${escapeHtml(l.shader_name || "QLineSoft v1.0")}</div><div class="kpi-sub">${l.shader_zip_ready ? "Paket Hazır & Kilitli" : "Derlenmeyi Bekliyor"}</div></div>
+      <div class="kpi"><div class="kpi-label">Kod Kilitli Launcher</div><div class="kpi-val" style="font-size:20px">${l.runtime_state?.running ? "ÇALIŞIYOR" : "BEKLEMEDE"}</div><div class="kpi-sub">Token: ${escapeHtml(l.token_fingerprint || "-")}</div></div>
+    `;
+    document.getElementById("launcherStatus").textContent = l.runtime_state?.running
+      ? `✓ Aktif (PID ${l.runtime_state.pid}) • Sunucu: ${l.runtime_state.server} • Shader: ${l.runtime_state.shader}`
+      : `Hazır (Kilitli Token #${l.token_fingerprint || "-"}) • GPU: ${hw.gpu_detected || "-"}`;
+    if (hw.vds_gpu_less_detected) {
+      document.getElementById("lSoftGl").checked = true;
+    }
+  } catch {}
+}
+
+async function loadEyeStatus() {
+  try {
+    const res = await fetch("/api/eye/status");
+    const data = await res.json();
+    const cfg = data.config || {};
+    document.getElementById("rconHost").value = cfg.host || "127.0.0.1";
+    document.getElementById("rconPort").value = cfg.port || 25575;
+    if (cfg.password) document.getElementById("rconPass").value = cfg.password;
+    document.getElementById("rconCam").value = cfg.cameraAccount || "QLineCam";
+
+    const sel = document.getElementById("mcWinSelect");
+    const wins = data.windows || [];
+    sel.innerHTML = wins.length
+      ? wins.map((w) => `<option value="${escapeHtml(w.title)}">${escapeHtml(w.title)} (${w.width}×${w.height})</option>`).join("")
+      : `<option value="">Minecraft penceresi açık değil (Masaüstü yakalanabilir)</option>`;
+
+    const rawList = document.getElementById("rawClipsList");
+    const clips = data.rawClips || [];
+    rawList.innerHTML = clips.length
+      ? clips
+          .map(
+            (c) => `<div class="hook-item">
+              <div><strong>${escapeHtml(c.name)}</strong><div class="muted">${c.sizeMB} MB</div></div>
+              <div style="display:flex;gap:8px">
+                <button class="btn btn-primary btn-sm" data-direct-raw="${escapeHtml(c.name)}">👁️ İzle & Kurgula</button>
+                <a class="btn btn-ghost btn-sm" href="${c.url}" target="_blank">▶</a>
+              </div>
+            </div>`
+          )
+          .join("")
+      : `<p class="muted">Henüz ham klip yok. Yukarıdan Minecraft kaydı alın veya OBS/ReplayMod klibini <code>assets/raw_captures/</code> klasörüne atın.</p>`;
+
+    document.querySelectorAll("[data-direct-raw]").forEach((btn) => {
+      btn.addEventListener("click", () => directRawClip(btn.dataset.directRaw));
+    });
+  } catch {}
+}
+
+async function rconAction(action, extra = {}) {
+  const st = document.getElementById("rconStatus");
+  const badge = document.getElementById("rconBadge");
+  st.textContent = `⏳ RCON komutu gönderiliyor (${action})...`;
+  try {
+    const res = await fetch("/api/eye/rcon", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action,
+        host: document.getElementById("rconHost").value.trim(),
+        port: Number(document.getElementById("rconPort").value || 25575),
+        password: document.getElementById("rconPass").value,
+        cam: document.getElementById("rconCam").value.trim(),
+        ...extra,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok || data.ok === false) throw new Error(data.error || "RCON hatası");
+    badge.textContent = "RCON BAĞLI";
+    st.textContent = `✓ Başarılı: ${data.list || (data.responses || []).join(" | ") || JSON.stringify(data)}`;
+    toast("RCON komutu çalıştı!");
+  } catch (err) {
+    badge.textContent = "Bağlı Değil";
+    st.textContent = `Hata: ${err.message}`;
+  }
+}
+
+async function takeLiveSnapshot() {
+  const st = document.getElementById("eyeStatus");
+  const box = document.getElementById("eyeVisionBox");
+  st.textContent = "👁️ Ekran görüntüsü alınıyor ve Gemini 4 Neon ile analiz ediliyor...";
+  try {
+    const res = await fetch("/api/eye/snapshot", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: document.getElementById("mcWinSelect").value, analyze: true }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Snapshot hatası");
+    box.innerHTML = `
+      ${data.snapshotUrl ? `<img src="${data.snapshotUrl}?t=${Date.now()}" style="width:100%;border-radius:10px;border:1px solid var(--border);margin-bottom:10px" />` : ""}
+      <div style="white-space:pre-line;color:var(--text);font-size:13px;line-height:1.55">${escapeHtml(data.ai_vision || "Görüntü alındı.")}</div>
+    `;
+    st.textContent = "✓ Canlı göz görüntüsü alındı ve AI tarafından analiz edildi!";
+  } catch (err) {
+    st.textContent = `Hata: ${err.message}`;
+  }
+}
+
+async function recordMinecraft(autoDirect) {
+  const st = document.getElementById("eyeStatus");
+  const dur = Number(document.getElementById("recDuration").value || 15);
+  st.textContent = autoDirect
+    ? `🔴 ${dur} sn Minecraft kaydı başladı → bitince AI Yönetmen videoyu izleyip kurgulayacak...`
+    : `🔴 ${dur} sn ham Minecraft kaydı alınıyor...`;
+  try {
+    const res = await fetch("/api/eye/record", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: document.getElementById("mcWinSelect").value,
+        duration: dur,
+        autoDirect,
+        gameMode: "TrapPvP",
+        voice: document.getElementById("eyeVoice").value,
+        hint: document.getElementById("eyeHint").value.trim(),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Kayıt hatası");
+    if (data.directed?.videoUrl) {
+      st.textContent = `✓ Kayıt + AI Yönetmen kurgusu bitti! (${data.directed.fileName})`;
+      toast("Canlı kayıt AI Yönetmen tarafından kurgulandı!");
+      await loadState();
+      switchTab("studio");
+      showPreviewVideo(data.directed.videoUrl, `AI Yönetmen: ${data.directed.plan?.title || data.directed.fileName}`);
+    } else {
+      st.textContent = `✓ Ham klip kaydedildi: ${data.recording?.file_name} (${data.recording?.size_mb} MB)`;
+      toast("Ham Minecraft klibi kaydedildi!");
+      await loadEyeStatus();
+    }
+  } catch (err) {
+    st.textContent = `Hata: ${err.message}`;
+  }
+}
+
+async function directRawClip(rawFile) {
+  const st = document.getElementById("eyeStatus");
+  st.textContent = `👁️ AI Yönetmen '${rawFile}' klibini izliyor, en iyi anları kesip seslendiriyor (30-60 sn)...`;
+  try {
+    const res = await fetch("/api/eye/direct", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        rawFile,
+        gameMode: "TrapPvP",
+        voice: document.getElementById("eyeVoice").value,
+        hint: document.getElementById("eyeHint").value.trim(),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Kurgu hatası");
+    st.textContent = `✓ AI Yönetmen kurgusu tamamlandı: ${data.fileName} — "${data.plan?.visual_summary || ""}"`;
+    toast("AI Yönetmen videosu hazır!");
+    await loadState();
+    switchTab("studio");
+    showPreviewVideo(data.videoUrl, `AI Yönetmen: ${data.plan?.title || data.fileName}`);
+  } catch (err) {
+    st.textContent = `Kurgu hatası: ${err.message}`;
+  }
+}
+
+function renderAll() {
+  if (!state.db) return;
+  renderSidebarStatus();
+  renderOverview();
+  renderChannelFilters();
+  renderChannels();
+  renderCalendar();
+  renderCompetitor();
+  renderInfra();
+}
+
+function renderSidebarStatus() {
+  const sys = state.system;
+  document.getElementById("sidebarEnvStatus").innerHTML = `
+    <div>Gemini API: <strong style="color:${sys.geminiApiKeySet ? "#10d98a" : "#facc15"}">${sys.geminiApiKeySet ? "BAĞLI" : "YOK"}</strong></div>
+    <div>Render Çıktı: <strong>${sys.outputs.length} MP4</strong> • Repolar: <strong>${sys.repos.length}</strong></div>
+  `;
+}
+
+function renderOverview() {
+  const { channels, pillars, videos, serverInfo } = state.db;
+  const activeCount = channels.filter((c) => c.status === "Aktif").length;
+  const readyCount = channels.filter((c) => c.status === "Hazır").length;
+  const totalFollowers = channels.reduce((s, c) => s + Number(c.metrics?.followers || 0), 0);
+  const totalViews = channels.reduce((s, c) => s + Number(c.metrics?.views || 0), 0);
+  const renderedCount = state.system.outputs.length;
+
+  document.getElementById("kpiGrid").innerHTML = `
+    <div class="kpi"><div class="kpi-label">Toplam Kanal Ağı</div><div class="kpi-val">${channels.length}</div><div class="kpi-sub">5 Konsept × 3 Platform</div></div>
+    <div class="kpi"><div class="kpi-label">Aktif / Hazır Kanal</div><div class="kpi-val">${activeCount} / ${readyCount}</div><div class="kpi-sub">${channels.length - activeCount - readyCount} kurulum bekliyor</div></div>
+    <div class="kpi"><div class="kpi-label">Toplam Takipçi</div><div class="kpi-val">${fmtNum(totalFollowers)}</div><div class="kpi-sub">15 kanal kümülatif</div></div>
+    <div class="kpi"><div class="kpi-label">Toplam İzlenme</div><div class="kpi-val">${fmtNum(totalViews)}</div><div class="kpi-sub">TikTok + Reels + Shorts</div></div>
+    <div class="kpi"><div class="kpi-label">İçerik Kuyruğu</div><div class="kpi-val">${videos.length}</div><div class="kpi-sub">${renderedCount} render edilmiş MP4</div></div>
+  `;
+
+  // 5x3 Matrix
+  const platforms = ["TikTok", "Instagram", "YouTube"];
+  let html = `<table class="matrix-table"><thead><tr><th>İçerik Konsepti (5)</th>${platforms.map((p) => `<th>${p}</th>`).join("")}</tr></thead><tbody>`;
+  for (const pillar of pillars) {
+    html += `<tr><td class="pillar-cell">
+      <div class="pillar-title"><span class="pillar-dot" style="background:${pillar.color}"></span>${escapeHtml(pillar.name)}</div>
+      <div class="pillar-desc">${escapeHtml(pillar.description)}</div>
+    </td>`;
+    for (const plat of platforms) {
+      const ch = channels.find((c) => c.pillarId === pillar.id && c.platform === plat);
+      if (ch) {
+        html += `<td class="matrix-ch" data-edit-ch="${ch.id}">
+          <div class="matrix-ch-top">
+            <span class="handle">${escapeHtml(ch.handle)}</span>
+            ${statusBadge(ch.status)}
+          </div>
+          <div class="matrix-ch-meta">
+            <span>🕒 ${escapeHtml(ch.postingSchedule)}</span>
+            <span>👁 ${fmtNum(ch.metrics?.views || 0)}</span>
+          </div>
+          <div class="matrix-ch-meta">
+            <span>${ch.ownerEmail ? "✉ " + escapeHtml(ch.ownerEmail) : "✉ E-posta atanmadı"}</span>
+            <span>${ch.apiConnected ? "🔗 API" : "Manuel"}</span>
+          </div>
+        </td>`;
+      } else {
+        html += `<td class="matrix-ch"><span class="muted">Kanal eklenmemiş</span></td>`;
+      }
+    }
+    html += `</tr>`;
+  }
+  html += `</tbody></table>`;
+  document.getElementById("matrixGrid").innerHTML = html;
+
+  document.querySelectorAll("[data-edit-ch]").forEach((el) => {
+    el.addEventListener("click", () => openChannelModal(el.dataset.editCh));
+  });
+
+  // Recent outputs
+  const outputs = state.system.outputs;
+  document.getElementById("recentOutputs").innerHTML = outputs.length
+    ? outputs
+        .slice(0, 5)
+        .map(
+          (o) => `<div class="hook-item">
+            <div><strong>${escapeHtml(o.name)}</strong><div class="muted">${o.sizeMB} MB</div></div>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-ghost btn-sm" data-play-url="${o.url}">▶ İzle</button>
+              <a class="btn btn-primary btn-sm" href="${o.url}" download>⬇</a>
+            </div>
+          </div>`
+        )
+        .join("")
+    : `<p class="muted">Henüz render edilmiş MP4 yok. AI Video Stüdyosu sekmesinden ilk 9:16 videoyu hemen üretebilirsiniz.</p>`;
+
+  document.querySelectorAll("[data-play-url]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      switchTab("studio");
+      showPreviewVideo(btn.dataset.playUrl, "Kayıtlı çıktı önizleniyor.");
+    });
+  });
+
+  document.getElementById("serverIdentityBox").innerHTML = `
+    <div class="ch-info-list" style="gap:9px;font-size:13px">
+      <div><strong>Sunucu IP:</strong> <code>${escapeHtml(serverInfo.ip)}</code></div>
+      <div><strong>Web Sitesi:</strong> ${escapeHtml(serverInfo.website)}</div>
+      <div><strong>Sürümler:</strong> ${escapeHtml(serverInfo.versions)}</div>
+      <div><strong>Oyun Modları:</strong> ${serverInfo.modes.map((m) => `<span class="badge badge-emerald" style="margin:2px">${escapeHtml(m)}</span>`).join("")}</div>
+      <div class="muted" style="margin-top:4px">${escapeHtml(serverInfo.tagline)}</div>
+    </div>
+  `;
+}
+
+function renderChannelFilters() {
+  const sel = document.getElementById("chFilterPillar");
+  const cur = sel.value || "all";
+  sel.innerHTML =
+    `<option value="all">Tüm Konseptler (${state.db.pillars.length})</option>` +
+    state.db.pillars.map((p) => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");
+  sel.value = cur;
+
+  const mPillar = document.getElementById("mPillar");
+  mPillar.innerHTML = state.db.pillars.map((p) => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");
+}
+
+function renderChannels() {
+  const q = document.getElementById("chSearch").value.trim().toLowerCase();
+  const fp = document.getElementById("chFilterPlatform").value;
+  const fpil = document.getElementById("chFilterPillar").value;
+  const fst = document.getElementById("chFilterStatus").value;
+  const pillarMap = Object.fromEntries(state.db.pillars.map((p) => [p.id, p]));
+
+  const list = state.db.channels.filter((c) => {
+    if (fp !== "all" && c.platform !== fp) return false;
+    if (fpil !== "all" && c.pillarId !== fpil) return false;
+    if (fst !== "all" && c.status !== fst) return false;
+    if (q) {
+      const hay = `${c.name} ${c.handle} ${c.ownerEmail} ${c.notes} ${c.bio}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  document.getElementById("channelCards").innerHTML = list
+    .map((c) => {
+      const pil = pillarMap[c.pillarId];
+      return `<div class="ch-card">
+        <div class="ch-card-head">
+          <div>
+            <div class="ch-name">${escapeHtml(c.name)}</div>
+            <div class="ch-handle">${escapeHtml(c.handle)}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+            ${platformBadge(c.platform)}
+            ${statusBadge(c.status)}
+          </div>
+        </div>
+
+        <div class="ch-stats">
+          <div><b>${fmtNum(c.metrics?.followers)}</b><span>Takipçi</span></div>
+          <div><b>${fmtNum(c.metrics?.views)}</b><span>İzlenme</span></div>
+          <div><b>${fmtNum(c.metrics?.likes)}</b><span>Beğeni</span></div>
+          <div><b>${fmtNum(c.metrics?.videosPublished)}</b><span>Video</span></div>
+        </div>
+
+        <div class="ch-info-list">
+          <div><strong>Konsept:</strong> ${escapeHtml(pil?.name || c.pillarId)}</div>
+          <div><strong>E-Posta:</strong> ${escapeHtml(c.ownerEmail || "Henüz atanmadı")}</div>
+          <div><strong>Kasa Ref:</strong> ${escapeHtml(c.credentialRef || "-")} • <strong>API:</strong> ${c.apiConnected ? "Bağlı" : "Manuel"}</div>
+          <div><strong>Takvim:</strong> ${escapeHtml(c.postingSchedule)}</div>
+          <div><strong>URL:</strong> <a href="${escapeHtml(c.url)}" target="_blank" style="color:#38bdf8">${escapeHtml(c.url)}</a></div>
+        </div>
+
+        <div class="bio-box">${escapeHtml(c.bio)}</div>
+
+        <div class="ch-actions">
+          <button class="btn btn-primary btn-sm" data-open-edit="${c.id}">✎ Düzenle</button>
+          <button class="btn btn-ghost btn-sm" data-copy-bio="${c.id}">📋 Bio Kopyala</button>
+          <button class="btn btn-ghost btn-sm" data-copy-tags="${c.id}"># Etiket</button>
+        </div>
+      </div>`;
+    })
+    .join("");
+
+  document.querySelectorAll("[data-open-edit]").forEach((b) => {
+    b.addEventListener("click", () => openChannelModal(b.dataset.openEdit));
+  });
+  document.querySelectorAll("[data-copy-bio]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const ch = state.db.channels.find((x) => x.id === b.dataset.copyBio);
+      if (ch) copyText(ch.bio, `${ch.handle} biyografisi kopyalandı`);
+    });
+  });
+  document.querySelectorAll("[data-copy-tags]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const ch = state.db.channels.find((x) => x.id === b.dataset.copyTags);
+      if (ch) copyText((ch.hashtags || []).join(" "), `${ch.handle} etiketleri kopyalandı`);
+    });
+  });
+}
+
+function openChannelModal(id = null) {
+  const modal = document.getElementById("channelModal");
+  const delBtn = document.getElementById("btnDeleteChannel");
+  if (id) {
+    const ch = state.db.channels.find((c) => c.id === id);
+    if (!ch) return;
+    document.getElementById("modalTitle").textContent = `Kanalı Düzenle — ${ch.handle}`;
+    document.getElementById("mId").value = ch.id;
+    document.getElementById("mPlatform").value = ch.platform;
+    document.getElementById("mPillar").value = ch.pillarId;
+    document.getElementById("mName").value = ch.name;
+    document.getElementById("mHandle").value = ch.handle;
+    document.getElementById("mUrl").value = ch.url;
+    document.getElementById("mStatus").value = ch.status;
+    document.getElementById("mSchedule").value = ch.postingSchedule;
+    document.getElementById("mEmail").value = ch.ownerEmail || "";
+    document.getElementById("mCredRef").value = ch.credentialRef || "";
+    document.getElementById("mFollowers").value = ch.metrics?.followers || 0;
+    document.getElementById("mViews").value = ch.metrics?.views || 0;
+    document.getElementById("mLikes").value = ch.metrics?.likes || 0;
+    document.getElementById("mVideos").value = ch.metrics?.videosPublished || 0;
+    document.getElementById("mBio").value = ch.bio || "";
+    document.getElementById("mTags").value = (ch.hashtags || []).join(", ");
+    document.getElementById("mNotes").value = ch.notes || "";
+    document.getElementById("mApi").checked = Boolean(ch.apiConnected);
+    delBtn.classList.remove("hidden");
+  } else {
+    document.getElementById("modalTitle").textContent = "Yeni Kanal Ekle";
+    document.getElementById("mId").value = "";
+    document.getElementById("mPlatform").value = "TikTok";
+    document.getElementById("mPillar").value = state.db.pillars[0]?.id || "main";
+    document.getElementById("mName").value = "QLineMC Yeni Kanal";
+    document.getElementById("mHandle").value = "@qlinemc.yeni";
+    document.getElementById("mUrl").value = "";
+    document.getElementById("mStatus").value = "Kurulum Bekliyor";
+    document.getElementById("mSchedule").value = "Her gün 19:00";
+    document.getElementById("mEmail").value = "";
+    document.getElementById("mCredRef").value = "";
+    document.getElementById("mFollowers").value = 0;
+    document.getElementById("mViews").value = 0;
+    document.getElementById("mLikes").value = 0;
+    document.getElementById("mVideos").value = 0;
+    document.getElementById("mBio").value = "🎮 play.qlinemc.net";
+    document.getElementById("mTags").value = "#minecraft, #qlinemc";
+    document.getElementById("mNotes").value = "";
+    document.getElementById("mApi").checked = false;
+    delBtn.classList.add("hidden");
+  }
+  modal.classList.remove("hidden");
+}
+
+function closeChannelModal() {
+  document.getElementById("channelModal").classList.add("hidden");
+}
+
+async function saveChannel() {
+  const id = document.getElementById("mId").value;
+  const payload = {
+    platform: document.getElementById("mPlatform").value,
+    pillarId: document.getElementById("mPillar").value,
+    name: document.getElementById("mName").value.trim(),
+    handle: document.getElementById("mHandle").value.trim(),
+    url: document.getElementById("mUrl").value.trim(),
+    status: document.getElementById("mStatus").value,
+    postingSchedule: document.getElementById("mSchedule").value.trim(),
+    ownerEmail: document.getElementById("mEmail").value.trim(),
+    credentialRef: document.getElementById("mCredRef").value.trim(),
+    bio: document.getElementById("mBio").value,
+    hashtags: document.getElementById("mTags").value.split(",").map((s) => s.trim()).filter(Boolean),
+    notes: document.getElementById("mNotes").value.trim(),
+    apiConnected: document.getElementById("mApi").checked,
+    metrics: {
+      followers: Number(document.getElementById("mFollowers").value || 0),
+      views: Number(document.getElementById("mViews").value || 0),
+      likes: Number(document.getElementById("mLikes").value || 0),
+      videosPublished: Number(document.getElementById("mVideos").value || 0),
+    },
+  };
+
+  const url = id ? `/api/channels/${encodeURIComponent(id)}` : "/api/channels";
+  const method = id ? "PUT" : "POST";
+  const res = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) return toast("Kaydetme hatası!");
+  closeChannelModal();
+  toast(id ? "Kanal güncellendi" : "Yeni kanal eklendi");
+  await loadState();
+}
+
+async function deleteChannel() {
+  const id = document.getElementById("mId").value;
+  if (!id || !confirm("Bu kanalı listeden silmek istediğinize emin misiniz?")) return;
+  await fetch(`/api/channels/${encodeURIComponent(id)}`, { method: "DELETE" });
+  closeChannelModal();
+  toast("Kanal silindi");
+  await loadState();
+}
+
+function showPreviewVideo(url, metaText = "") {
+  const player = document.getElementById("previewPlayer");
+  const empty = document.getElementById("previewEmpty");
+  const dl = document.getElementById("downloadVideoBtn");
+  player.src = `${url}?t=${Date.now()}`;
+  player.classList.remove("hidden");
+  empty.classList.add("hidden");
+  dl.href = url;
+  dl.classList.remove("hidden");
+  document.getElementById("renderMeta").textContent = metaText;
+}
+
+function loadVideoIntoStudio(v) {
+  state.editingVideoId = v.id;
+  document.getElementById("stTopic").value = v.title || "";
+  document.getElementById("stFormat").value = v.format || "skit";
+  document.getElementById("stGameMode").value = v.gameMode || "Skyblock";
+  document.getElementById("stTitle").value = v.title || "";
+  document.getElementById("stBadgeTop").value = v.badgeTop || "PLAY.QLINEMC.NET";
+  document.getElementById("stBadgeSub").value = v.badgeSub || "QLINEMC SKYBLOCK";
+  document.getElementById("stScript").value = v.scriptText || "";
+  document.getElementById("stCaption").value = v.caption || "";
+  document.getElementById("stCanlandirma").checked = Boolean(v.canlandirma);
+  document.getElementById("stAiPrompt").value = v.videoPrompt || "";
+  if (v.outputFile) showPreviewVideo(v.outputFile, `Kayıtlı video: ${v.title}`);
+  switchTab("studio");
+  toast("İçerik stüdyoya yüklendi");
+}
+
+function renderCalendar() {
+  const chMap = Object.fromEntries(state.db.channels.map((c) => [c.id, c]));
+  document.getElementById("calendarList").innerHTML = state.db.videos
+    .map((v) => {
+      const targets = (v.targetChannels || [])
+        .map((id) => chMap[id])
+        .filter(Boolean)
+        .map((c) => `${platformBadge(c.platform)} <span class="muted">${escapeHtml(c.handle)}</span>`)
+        .join(" ");
+      return `<div class="vid-item">
+        <div class="vid-main">
+          <div class="vid-title">${escapeHtml(v.title)}</div>
+          <div class="vid-tags">
+            ${statusBadge(v.status)}
+            <span class="badge badge-emerald">${escapeHtml(v.gameMode)}</span>
+            <span class="badge badge-muted">${escapeHtml(v.format)}</span>
+            ${v.scheduledFor ? `<span class="badge badge-muted">🕒 ${escapeHtml(v.scheduledFor)}</span>` : ""}
+          </div>
+          <p class="vid-script">${escapeHtml(v.scriptText)}</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${targets || '<span class="muted">Kanal atanmadı</span>'}</div>
+        </div>
+        <div class="vid-controls">
+          <select class="select" data-vid-status="${v.id}">
+            ${["Fikir", "Senaryo Hazır", "Render Hazır", "Planlandı", "Yayınlandı"]
+              .map((s) => `<option value="${s}" ${v.status === s ? "selected" : ""}>${s}</option>`)
+              .join("")}
+          </select>
+          <button class="btn btn-primary btn-sm" data-open-studio="${v.id}">✦ Stüdyoda Aç / Render</button>
+          <button class="btn btn-ghost btn-sm" data-copy-cap="${v.id}">📋 Açıklama + Etiket</button>
+          ${v.outputFile ? `<a class="btn btn-gold btn-sm" href="${v.outputFile}" target="_blank">▶ MP4 Aç / İndir</a>` : ""}
+        </div>
+      </div>`;
+    })
+    .join("");
+
+  document.querySelectorAll("[data-vid-status]").forEach((sel) => {
+    sel.addEventListener("change", async () => {
+      await fetch(`/api/videos/${encodeURIComponent(sel.dataset.vidStatus)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: sel.value }),
+      });
+      toast("Video durumu güncellendi");
+      await loadState();
+    });
+  });
+
+  document.querySelectorAll("[data-open-studio]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const v = state.db.videos.find((x) => x.id === btn.dataset.openStudio);
+      if (v) loadVideoIntoStudio(v);
+    });
+  });
+
+  document.querySelectorAll("[data-copy-cap]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const v = state.db.videos.find((x) => x.id === btn.dataset.copyCap);
+      if (v) copyText(v.caption || v.title, "Açıklama & etiketler kopyalandı");
+    });
+  });
+}
+
+function renderCompetitor() {
+  const c = state.db.competitorAnalysis;
+  document.getElementById("competitorSummary").innerHTML = `
+    <div class="card-head">
+      <div>
+        <h3>Rakip Örnek Kanal: ${escapeHtml(c.handle)}</h3>
+        <p class="muted"><a href="${escapeHtml(c.url)}" target="_blank" style="color:#10d98a">${escapeHtml(c.url)}</a> • ${fmtNum(c.followers)} Takipçi • ${fmtNum(c.likes)} Beğeni • ${escapeHtml(c.videoCount)} Video</p>
+      </div>
+      <span class="badge badge-gold">Max İzlenme: 70.6K</span>
+    </div>
+    <p style="margin:0;line-height:1.6;color:#d6ebe2">${escapeHtml(c.keyInsight)}</p>
+  `;
+
+  document.getElementById("competitorTopTable").innerHTML = `
+    <table class="table">
+      <thead><tr><th>Video</th><th>Süre</th><th>İzlenme</th><th>Format</th></tr></thead>
+      <tbody>
+        ${c.topVideos
+          .map(
+            (v) => `<tr>
+              <td><strong>${escapeHtml(v.title)}</strong></td>
+              <td>${escapeHtml(v.duration)}</td>
+              <td><span class="badge badge-emerald">${escapeHtml(v.views)}</span></td>
+              <td class="muted">${escapeHtml(v.format)}</td>
+            </tr>`
+          )
+          .join("")}
+      </tbody>
+    </table>
+  `;
+
+  document.getElementById("hookLibrary").innerHTML = c.hookTemplates
+    .map(
+      (h) => `<div class="hook-item">
+        <span>${escapeHtml(h)}</span>
+        <button class="btn btn-ghost btn-sm" data-use-hook="${escapeHtml(h)}">Stüdyoda Kullan</button>
+      </div>`
+    )
+    .join("");
+
+  document.querySelectorAll("[data-use-hook]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.getElementById("stTopic").value = btn.dataset.useHook;
+      switchTab("studio");
+      toast("Kanca şablonu stüdyoya aktarıldı");
+    });
+  });
+}
+
+function renderInfra() {
+  const sys = state.system;
+  document.getElementById("infraDetails").innerHTML = `
+    <div class="ch-info-list" style="gap:10px;font-size:13px">
+      <div><strong>Proje Dizini:</strong> <code>${escapeHtml(sys.rootDir)}</code></div>
+      <div><strong>GEMINI_API_KEY:</strong> ${sys.geminiApiKeySet ? '<span class="badge badge-emerald">Ayarlı (Hazır)</span>' : '<span class="badge badge-muted">Eksik</span>'}</div>
+      <div><strong>Klonlanan Açık Kaynak Repolar:</strong> ${sys.repos.map((r) => `<span class="badge badge-gold" style="margin:2px">${escapeHtml(r)}</span>`).join("") || "Yok"}</div>
+      <div><strong>assets/gameplay Klipleri:</strong> ${sys.gameplayClips.length ? sys.gameplayClips.join(", ") : "Henüz klip eklenmedi (Demo Sinematik veya Gemini Omni AI modu kullanılabilir)"}</div>
+      <div><strong>Üretilen MP4 Sayısı:</strong> ${sys.outputs.length}</div>
+      <div><strong>Sub-Skill Dosyaları:</strong><br/>${sys.skillPaths.map((p) => `<code style="display:inline-block;margin-top:4px">${escapeHtml(p)}</code>`).join("<br/>")}</div>
+    </div>
+  `;
+}
+
+async function generateScript(offline = false) {
+  const statusEl = document.getElementById("studioStatus");
+  const btn = document.getElementById("btnGenScript");
+  btn.disabled = true;
+  statusEl.textContent = offline ? "Şablon dolduruluyor..." : "Gemini API ile @craftavia formülünde QLineMC senaryosu yazılıyor...";
+  try {
+    const res = await fetch("/api/generate-script", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        topic: document.getElementById("stTopic").value,
+        format: document.getElementById("stFormat").value,
+        gameMode: document.getElementById("stGameMode").value,
+        platform: "TikTok",
+        offline,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Senaryo üretilemedi");
+    document.getElementById("stTitle").value = data.title || "";
+    document.getElementById("stBadgeTop").value = data.badge_top || "PLAY.QLINEMC.NET";
+    document.getElementById("stBadgeSub").value = data.badge_sub || "QLINEMC SKYBLOCK";
+    document.getElementById("stScript").value = data.script_text || "";
+    document.getElementById("stCaption").value = data.caption || "";
+    document.getElementById("stCanlandirma").checked = Boolean(data.canlandirma);
+    document.getElementById("stAiPrompt").value = data.video_prompt || "";
+    statusEl.textContent = `✓ Senaryo hazır (${data.source || "AI"}). İsterseniz metni düzenleyip "9:16 MP4 Video Render Et" butonuna basın.`;
+    toast("Senaryo oluşturuldu!");
+  } catch (err) {
+    statusEl.textContent = `Hata: ${err.message}`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function renderVideo() {
+  const scriptText = document.getElementById("stScript").value.trim();
+  if (!scriptText) {
+    await generateScript(true);
+  }
+  const statusEl = document.getElementById("studioStatus");
+  const btn = document.getElementById("btnRenderVideo");
+  btn.disabled = true;
+  statusEl.textContent = "⏳ PRO Stüdyo çalışıyor: Gemini 3.8 TTS ses + Whisper altyazı + Gemini Omni 1.2 3D Minecraft sahneleri + Lyria müzik renderlanıyor (1-2 dk sürebilir)...";
+  try {
+    const res = await fetch("/api/render-video", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        videoId: state.editingVideoId,
+        title: document.getElementById("stTitle").value || document.getElementById("stTopic").value,
+        scriptText: document.getElementById("stScript").value.trim(),
+        renderMode: document.getElementById("stRenderMode").value,
+        gameMode: document.getElementById("stGameMode").value,
+        badgeTop: document.getElementById("stBadgeTop").value,
+        badgeSub: document.getElementById("stBadgeSub").value,
+        hookHeader: document.getElementById("stHookHeader").value,
+        canlandirma: document.getElementById("stCanlandirma").checked,
+        voice: document.getElementById("stVoice").value,
+        resolution: document.getElementById("stRate").value,
+        videoPrompt: document.getElementById("stAiPrompt").value,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Render başarısız");
+    showPreviewVideo(
+      data.videoUrl,
+      `${data.fileName} • ${data.resolution} • ${data.duration}s • Mod: ${data.mode_used}`
+    );
+    statusEl.textContent = `✓ Video hazır: ${data.fileName} (${data.duration} sn, 1080×1920). Sağdan izleyip indirebilirsiniz.`;
+    toast("9:16 MP4 render tamamlandı!");
+    await loadState();
+  } catch (err) {
+    statusEl.textContent = `Render hatası: ${err.message}`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function saveStudioToCalendar() {
+  const title = document.getElementById("stTitle").value.trim() || document.getElementById("stTopic").value.trim();
+  const fmt = document.getElementById("stFormat").value;
+  const gameMode = document.getElementById("stGameMode").value;
+  const pillarByFmt = { skit: "trappvp", pvp_promo: "pvp", record_story: "main", rich_vs_poor: "stories", guide: "guides" };
+  const pillarId = pillarByFmt[fmt] || "main";
+  const targetChannels = state.db.channels.filter((c) => c.pillarId === pillarId).map((c) => c.id);
+
+  const res = await fetch("/api/videos", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      title,
+      pillarId,
+      format: fmt,
+      gameMode,
+      status: "Senaryo Hazır",
+      targetChannels,
+      scriptText: document.getElementById("stScript").value.trim(),
+      caption: document.getElementById("stCaption").value.trim(),
+      badgeTop: document.getElementById("stBadgeTop").value,
+      badgeSub: document.getElementById("stBadgeSub").value,
+      canlandirma: document.getElementById("stCanlandirma").checked,
+      videoPrompt: document.getElementById("stAiPrompt").value.trim(),
+    }),
+  });
+  if (res.ok) {
+    toast("İçerik takvimine ve 3 platform kanalına eklendi!");
+    await loadState();
+  }
+}
+
+// Event bindings
+document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+document.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.goto)));
+document.getElementById("btnRefresh").addEventListener("click", () => loadState().then(() => toast("Güncellendi")));
+document.getElementById("btnQuickStudio").addEventListener("click", () => switchTab("studio"));
+document.getElementById("btnAddChannel").addEventListener("click", () => openChannelModal(null));
+document.getElementById("closeModal").addEventListener("click", closeChannelModal);
+document.getElementById("btnCancelModal").addEventListener("click", closeChannelModal);
+document.getElementById("btnSaveChannel").addEventListener("click", saveChannel);
+document.getElementById("btnDeleteChannel").addEventListener("click", deleteChannel);
+document.getElementById("btnGenScript").addEventListener("click", () => generateScript(false));
+document.getElementById("btnGenOffline").addEventListener("click", () => generateScript(true));
+document.getElementById("btnRenderVideo").addEventListener("click", renderVideo);
+document.getElementById("btnSaveToCalendar").addEventListener("click", saveStudioToCalendar);
+document.getElementById("btnSaveRcon").addEventListener("click", async () => {
+  await fetch("/api/eye/config", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      host: document.getElementById("rconHost").value.trim(),
+      port: Number(document.getElementById("rconPort").value || 25575),
+      password: document.getElementById("rconPass").value,
+      cameraAccount: document.getElementById("rconCam").value.trim(),
+    }),
+  });
+  toast("RCON ayarları kaydedildi");
+});
+document.getElementById("btnTestRcon").addEventListener("click", () => rconAction("test"));
+document.getElementById("btnPrepCam").addEventListener("click", () => rconAction("prep_cam"));
+document.getElementById("btnOrbitCam").addEventListener("click", () =>
+  rconAction("orbit", { x: 0, y: -29, z: 0, duration: 10 })
+);
+document.getElementById("btnFollowPlayer").addEventListener("click", () =>
+  rconAction("follow", { target: document.getElementById("rconTarget").value.trim() })
+);
+document.getElementById("btnScanWin").addEventListener("click", () => loadEyeStatus().then(() => toast("Pencereler tarandı")));
+document.getElementById("btnLiveSnapshot").addEventListener("click", takeLiveSnapshot);
+document.getElementById("btnAutoShoot").addEventListener("click", async () => {
+  const st = document.getElementById("eyeStatus");
+  st.textContent = "🤖 Tam otonom çekim başladı: ZenginPvP & TuzakciPRO aktör botları sunucuya giriyor, tuzak patlıyor, kayıt + AI kurgu çalışıyor...";
+  try {
+    const res = await fetch("/api/eye/autonomous", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ duration: Number(document.getElementById("recDuration").value || 18), autoEdit: true }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Otonom çekim hatası");
+    st.textContent = `✓ Otonom çekim tamamlandı! ${data.directed_output || data.recording?.file_name || ""}`;
+    toast("Tam otonom sahne tamamlandı!");
+    await loadState();
+  } catch (err) {
+    st.textContent = `Hata: ${err.message}`;
+  }
+});
+document.getElementById("btnRecAndDirect").addEventListener("click", () => recordMinecraft(true));
+document.getElementById("btnRecOnly").addEventListener("click", () => recordMinecraft(false));
+
+// Yaşam Alanı (Habitat) Shader & Launcher Kontrolleri
+[
+  ["shWarmth", "shWarmthVal"],
+  ["shBloom", "shBloomVal"],
+  ["shSat", "shSatVal"],
+  ["shVig", "shVigVal"],
+].forEach(([inId, outId]) => {
+  const el = document.getElementById(inId);
+  if (el) el.addEventListener("input", () => (document.getElementById(outId).textContent = Number(el.value).toFixed(2)));
+});
+
+document.getElementById("btnBuildShader").addEventListener("click", async () => {
+  const st = document.getElementById("shaderStatus");
+  st.textContent = "⏳ QLineSoft v1.0 GLSL shader güncellenip paketleniyor...";
+  const res = await fetch("/api/habitat/shader", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      warmth: Number(document.getElementById("shWarmth").value),
+      bloom: Number(document.getElementById("shBloom").value),
+      saturation: Number(document.getElementById("shSat").value),
+      vignette: Number(document.getElementById("shVig").value),
+    }),
+  });
+  const d = await res.json();
+  if (res.ok) {
+    st.textContent = `✓ ${d.shader} yeniden derlendi ve kamera profiline kilitlendi! (Warmth=${d.warmth}, Bloom=${d.bloom})`;
+    toast("QLineSoft v1.0 Shader güncellendi!");
+    loadHabitatStatus();
+  } else {
+    st.textContent = `Hata: ${d.error}`;
+  }
+});
+
+document.getElementById("btnLaunchBot").addEventListener("click", async () => {
+  const st = document.getElementById("launcherStatus");
+  st.textContent = "⏳ QLineBotLauncher yetkili token ile başlatılıyor...";
+  const res = await fetch("/api/habitat/launcher", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      action: "launch",
+      server: document.getElementById("lServer").value.trim(),
+      profile: document.getElementById("lProfile").value.trim(),
+      softwareGl: document.getElementById("lSoftGl").checked,
+    }),
+  });
+  const d = await res.json();
+  st.textContent = res.ok ? `✓ Kamera başlatıldı (PID ${d.pid}, Shader: ${d.shader})` : `Hata: ${d.error}`;
+  if (res.ok) toast("QLineBotLauncher başlatıldı!");
+  loadHabitatStatus();
+});
+
+document.getElementById("btnStopBot").addEventListener("click", async () => {
+  const res = await fetch("/api/habitat/launcher", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "stop" }),
+  });
+  if (res.ok) {
+    toast("QLineBotLauncher durduruldu");
+    loadHabitatStatus();
+  }
+});
+
+document.getElementById("btnCopyVdsCmd").addEventListener("click", () => {
+  copyText(document.getElementById("vdsCmdBox").textContent.trim(), "VDS tek-tık kurulum komutu kopyalandı");
+});
+
+["chSearch", "chFilterPlatform", "chFilterPillar", "chFilterStatus"].forEach((id) => {
+  document.getElementById(id).addEventListener("input", renderChannels);
+  document.getElementById(id).addEventListener("change", renderChannels);
+});
+
+loadState();

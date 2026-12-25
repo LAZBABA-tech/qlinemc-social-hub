@@ -1,0 +1,35 @@
+# Bağımlılıklar & Derleme Çıktıları
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+qlinecam-plugin/build/
+
+# Gizli Anahtarlar & Yerel Kimlik Bilgileri (ASLA COMMIT ETME)
+.env
+data/camera_config.json
+data/credentials/
+vds-habitat/launcher/.launcher_secret
+vds-habitat/launcher/launcher_state.json
+
+# Büyük İndirilen / Üretilen Medya & Sunucu Dosyaları (install.ps1 otomatik indirir)
+repos/
+outputs/*.mp4
+outputs/archive_demo/
+assets/raw_captures/*.mp4
+assets/snapshots/*.png
+assets/gameplay/*.mp4
+assets/music/qlinemc_pro_bgm.mp3
+vds-habitat/mesa/
+vds-habitat/mc-runtime/
+test-server/paper.jar
+test-server/cache/
+test-server/libraries/
+test-server/versions/
+test-server/world*/
+test-server/logs/
+test-server/plugins/*.jar
+test-server/plugins/Via*/
+test-server/plugins/bStats/
+test-server/plugins/spark/
+test-server/plugins/.paper-remapped/

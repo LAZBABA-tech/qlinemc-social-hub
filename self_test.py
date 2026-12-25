@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""
+QLineMC Social Hub — Kapsamlı Uçtan Uca Sağlık, Güvenlik & Entegrasyon Test Paketi
+Çalıştırma: python self_test.py
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.request
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+RESULTS = []
+
+
+def check(name: str, fn):
+    try:
+        detail = fn()
+        RESULTS.append({"test": name, "status": "PASS", "detail": detail})
+        print(f"[PASS] {name} -> {detail}", flush=True)
+    except Exception as exc:
+        RESULTS.append({"test": name, "status": "FAIL", "detail": str(exc)})
+        print(f"[FAIL] {name} -> {exc}", flush=True)
+
+
+def test_python_packages():
+    import edge_tts, faster_whisper, google.genai, moviepy, PIL, pydub, yt_dlp
+    return "google-genai, edge-tts, moviepy, faster-whisper, PIL, pydub, yt-dlp OK"
+
+
+def test_shader_package():
+    zpath = ROOT / "vds-habitat" / "shaders" / "QLineSoft_v1.0.zip"
+    if not zpath.exists():
+        raise FileNotFoundError("QLineSoft_v1.0.zip bulunamadı")
+    with zipfile.ZipFile(zpath) as zf:
+        names = set(zf.namelist())
+    required = {
+        "shaders/shaders.properties",
+        "shaders/gbuffers_terrain.vsh",
+        "shaders/gbuffers_terrain.fsh",
+        "shaders/final.vsh",
+        "shaders/final.fsh",
+    }
+    missing = required - names
+    if missing:
+        raise AssertionError(f"Eksik GLSL dosyaları: {missing}")
+    return f"QLineSoft_v1.0.zip ({zpath.stat().st_size} bytes, {len(names)} dosya)"
+
+
+def test_launcher_security_lock():
+    script = ROOT / "vds-habitat" / "launcher" / "qline_launcher.py"
+    p = subprocess.run(
+        [sys.executable, str(script), "--action", "launch", "--token", "FAKE_TOKEN"],
+        capture_output=True,
+        text=True,
+    )
+    if p.returncode == 0:
+        raise AssertionError("Yetkisiz token kabul edildi!")
+    if "reddedildi" not in (p.stderr + p.stdout).lower():
+        raise AssertionError(f"Beklenen kilit hatası alınmadı: {p.stderr[-200:]}")
+    return "Yetkisiz başlatma engellendi (PermissionError)"
+
+
+def test_instagram_ban_safety():
+    db = json.loads((ROOT / "data" / "db.json").read_text(encoding="utf-8"))
+    ig_channels = [c for c in db["channels"] if c["platform"] == "Instagram"]
+    if len(ig_channels) != 5:
+        raise AssertionError(f"5 Instagram kanalı bekleniyordu, {len(ig_channels)} bulundu")
+    bad = []
+    domain_re = re.compile(r"(https?://|qlinemc\.net|play\.|discord\.gg)", re.I)
+    for c in ig_channels:
+        if domain_re.search(c.get("bio", "")):
+            bad.append(c["handle"])
+    if bad:
+        raise AssertionError(f"Instagram bio'da link/domain tespit edildi: {bad}")
+    return f"5/5 Instagram kanalı temiz (0 link/domain)"
+
+
+def test_15_channels_trappvp():
+    db = json.loads((ROOT / "data" / "db.json").read_text(encoding="utf-8"))
+    if len(db["channels"]) != 15:
+        raise AssertionError(f"15 kanal bekleniyordu, {len(db['channels'])} bulundu")
+    if not any(p["id"] == "trappvp" for p in db["pillars"]):
+        raise AssertionError("TrapPvP pillar bulunamadı")
+    logo = ROOT / "assets" / "brand" / "qlinemc_logo_3d.png"
+    if not logo.exists() or logo.stat().st_size < 100_000:
+        raise AssertionError("Resmi QLINE logosu eksik")
+    return "15 kanal (5x3), TrapPvP odaklı, resmi QLINE logosu mevcut"
+
+
+def test_script_generator_live():
+    script = ROOT / "video-engine" / "script_generator.py"
+    p = subprocess.run(
+        [
+            sys.executable, str(script),
+            "--topic", "TrapPvP köprüsünde gizli piston tuzağı",
+            "--format", "skit",
+            "--mode", "TrapPvP",
+            "--platform", "Instagram",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    if p.returncode != 0:
+        raise RuntimeError(p.stderr[-400:])
+    data = json.loads(p.stdout)
+    cap = data.get("caption", "")
+    if re.search(r"(https?://|qlinemc\.net)", cap, re.I):
+        raise AssertionError(f"Instagram açıklamasında yasaklı link çıktı: {cap}")
+    return f"Senaryo üretildi ({data.get('source')}), Instagram açıklaması linksiz"
+
+
+def test_dashboard_live_endpoints():
+    for ep in ("/api/state", "/api/habitat/status", "/api/eye/status"):
+        with urllib.request.urlopen(f"http://127.0.0.1:3845{ep}", timeout=6) as r:
+            if r.status != 200:
+                raise AssertionError(f"{ep} HTTP {r.status}")
+    return "Panel API (/state, /habitat/status, /eye/status) HTTP 200"
+
+
+def test_qlinecam_jar():
+    jar = ROOT / "test-server" / "plugins" / "QLineCam.jar"
+    if not jar.exists():
+        raise FileNotFoundError("QLineCam.jar bulunamadı")
+    return f"QLineCam.jar hazır ({jar.stat().st_size} bytes)"
+
+
+def main():
+    check("1. Python Video/AI Paketleri", test_python_packages)
+    check("2. QLineSoft v1.0 GLSL Shader Paketi", test_shader_package)
+    check("3. QLineBotLauncher Kriptografik Kilit", test_launcher_security_lock)
+    check("4. Instagram Ban Koruması (0 Link)", test_instagram_ban_safety)
+    check("5. 15 Kanal Matrisi & Resmi QLINE Logosu", test_15_channels_trappvp)
+    check("6. Canlı Gemini Senaryo + IG Filtre", test_script_generator_live)
+    check("7. Yönetim Paneli & Yaşam Alanı API", test_dashboard_live_endpoints)
+    check("8. QLineCam 20-TPS Paper Eklentisi", test_qlinecam_jar)
+
+    passed = sum(1 for r in RESULTS if r["status"] == "PASS")
+    failed = sum(1 for r in RESULTS if r["status"] == "FAIL")
+    print(f"\n=== ÖZET: {passed}/{len(RESULTS)} TEST GEÇTİ ({failed} HATA) ===")
+    sys.exit(0 if failed == 0 else 1)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,14 @@
+[
+  {
+    "uuid": "2e68a7c2-3b18-3667-a083-797e34f528d9",
+    "name": "zenginadamlar",
+    "level": 4,
+    "bypassesPlayerLimit": false
+  },
+  {
+    "uuid": "279dd8d6-c99e-3d09-aa63-bd98b856afc2",
+    "name": "QLineCam",
+    "level": 4,
+    "bypassesPlayerLimit": false
+  }
+]

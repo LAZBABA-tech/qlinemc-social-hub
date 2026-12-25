@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QLineMC Social Hub — 15 Kanal & AI Video Yönetim Paneli</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sol Menü -->
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="/logo.png" alt="QLineMC" class="brand-logo-img" />
+        <div>
+          <h1>QLineMC</h1>
+          <span>TrapPvP & AI Studio</span>
+        </div>
+      </div>
+
+      <div class="server-pill">
+        <span class="dot-live"></span>
+        <span>play.qlinemc.net</span>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-btn active" data-tab="habitat">
+          <span class="nav-icon">✦</span> Yaşam Alanı (VDS Core)
+        </button>
+        <button class="nav-btn" data-tab="overview">
+          <span class="nav-icon">◈</span> Genel Bakış & 5×3 Matris
+        </button>
+        <button class="nav-btn" data-tab="channels">
+          <span class="nav-icon">▤</span> 15 Kanal Yönetimi
+        </button>
+        <button class="nav-btn" data-tab="studio">
+          <span class="nav-icon">✦</span> AI Video Stüdyosu
+        </button>
+        <button class="nav-btn" data-tab="eye">
+          <span class="nav-icon">👁</span> Canlı Göz & Kamera
+        </button>
+        <button class="nav-btn" data-tab="calendar">
+          <span class="nav-icon">◷</span> İçerik Takvimi
+        </button>
+        <button class="nav-btn" data-tab="competitor">
+          <span class="nav-icon">◎</span> @craftavia Analizi
+        </button>
+        <button class="nav-btn" data-tab="infra">
+          <span class="nav-icon">⚙</span> Altyapı, Repolar & Skill
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="env-mini" id="sidebarEnvStatus">Sistem kontrol ediliyor...</div>
+        <a href="/api/export-csv" class="btn btn-ghost btn-sm full-w">15 Kanalı CSV İndir</a>
+      </div>
+    </aside>
+
+    <!-- Ana İçerik -->
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h2 id="pageTitle">Genel Bakış & 5×3 Kanal Matrisi</h2>
+          <p id="pageSubtitle">QLineMC için TikTok, Instagram Reels ve YouTube Shorts 15 kanallı AI içerik komuta merkezi</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-ghost" id="btnRefresh">↻ Yenile</button>
+          <button class="btn btn-primary" id="btnQuickStudio">+ Yeni AI Video Üret</button>
+        </div>
+      </header>
+
+      <!-- TAB 0: YAŞAM ALANI (VDS CORE — SOFT FLOW) -->
+      <section class="tab-panel active" id="tab-habitat">
+        <div class="habitat-hero">
+          <div style="display:flex;align-items:center;gap:16px">
+            <div class="habitat-orb"><img src="/logo.png" alt="QLine Core" /></div>
+            <div>
+              <h3 style="font-size:21px;margin-bottom:4px">QLineMC Otonom Yaşam Alanı — Soft-Flow Core</h3>
+              <p class="muted" style="margin:0">Kendi özel <strong>QLineSoft v1.0</strong> shader'ım, yalnızca kodla açılan <strong>QLineBotLauncher</strong>'ım ve GPU'suz Windows Server VDS (Mesa3D) katmanımla 7/24 yaşayan yönetim çekirdeği.</p>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap" id="habitatPills">
+            <span class="badge badge-emerald">● ÇEKİRDEK CANLI</span>
+            <span class="badge badge-gold">QLineSoft v1.0 GLSL</span>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="habitatKpis"></div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>1. Kendine Has Shader: QLineSoft v1.0 (GLSL)</h3>
+                <p class="muted">GPU'suz VDS CPU'sunda (Mesa3D llvmpipe) kasmadan çalışan ACES filmic + soft bloom + zümrüt/altın atmosfer shader'ı.</p>
+              </div>
+              <span class="badge badge-gold">Sıfır Shadow Lag</span>
+            </div>
+            <div class="form-grid">
+              <div class="field col-2">
+                <label>Gün Işığı Sıcaklığı (Warmth)</label>
+                <div class="slider-row">
+                  <input id="shWarmth" type="range" min="0.95" max="1.15" step="0.01" value="1.04" />
+                  <span class="slider-val" id="shWarmthVal">1.04</span>
+                </div>
+              </div>
+              <div class="field col-2">
+                <label>Soft Bloom Parlaması</label>
+                <div class="slider-row">
+                  <input id="shBloom" type="range" min="0.00" max="0.50" step="0.02" value="0.22" />
+                  <span class="slider-val" id="shBloomVal">0.22</span>
+                </div>
+              </div>
+              <div class="field col-2">
+                <label>Renk Doygunluğu (Saturation)</label>
+                <div class="slider-row">
+                  <input id="shSat" type="range" min="0.90" max="1.35" step="0.02" value="1.16" />
+                  <span class="slider-val" id="shSatVal">1.16</span>
+                </div>
+              </div>
+              <div class="field col-2">
+                <label>Sinematik Vignette</label>
+                <div class="slider-row">
+                  <input id="shVig" type="range" min="0.00" max="0.45" step="0.02" value="0.24" />
+                  <span class="slider-val" id="shVigVal">0.24</span>
+                </div>
+              </div>
+              <div class="field col-2 studio-actions-row">
+                <button class="btn btn-primary" id="btnBuildShader">✦ QLineSoft v1.0 Shader'ı Derle & Kilitle</button>
+              </div>
+            </div>
+            <div class="status-bar" id="shaderStatus">QLineSoft_v1.0.zip hazır — değişiklikler anında GLSL koduna işlenip paketlenir.</div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>2. Kod Kilitli Özel Launcher (QLineBotLauncher)</h3>
+                <p class="muted">Masaüstü kısayolu/GUI olmadan yalnızca dahili SHA-256 token + kodla açılan izole kamera başlatıcısı.</p>
+              </div>
+              <span class="badge badge-emerald" id="launcherLockBadge">🔒 KİLİTLİ</span>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label>Hedef Sunucu (IP:Port)</label>
+                <input id="lServer" class="input" value="127.0.0.1:25565" />
+              </div>
+              <div class="field">
+                <label>Kamera Profili</label>
+                <input id="lProfile" class="input" value="zenginadamlar" />
+              </div>
+              <div class="field col-2 checkbox-field">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="lSoftGl" />
+                  <span>GPU'suz Windows Server VDS Modu (Mesa3D llvmpipe OpenGL 4.5 enjekte et)</span>
+                </label>
+              </div>
+              <div class="field col-2 studio-actions-row">
+                <button class="btn btn-gold" id="btnLaunchBot">▶ Kodla Kamerayı Başlat</button>
+                <button class="btn btn-danger" id="btnStopBot">■ Kamerayı Kapat</button>
+              </div>
+            </div>
+            <div class="status-bar" id="launcherStatus">Launcher durumu yükleniyor...</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>3. GPU'suz Windows Server VDS Tek-Tık Kurulum Paketi</h3>
+              <p class="muted">Yeni aldığın ekran kartsız Windows Server VDS'e <code>qlinemc-social-hub</code> klasörünü attıktan sonra Yönetici PowerShell'de tek şu komutu çalıştır:</p>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btnCopyVdsCmd">📋 VDS Komutunu Kopyala</button>
+          </div>
+          <div class="bio-box" id="vdsCmdBox">powershell -ExecutionPolicy Bypass -File ".\vds-habitat\setup-vds-windows-server.ps1"</div>
+          <div class="muted" style="margin-top:10px;line-height:1.6">
+            Bu script otomatik olarak: <strong>Java 21 + Node 24 + Python 3.12 + FFmpeg + Mesa3D Software OpenGL 4.5 (opengl32.dll) + QLineSoft v1.0 Shader + Mineflayer Aktör Botları + 7/24 Windows Başlangıç Servisi (Port 3845)</strong> kurar.
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 1: GENEL BAKIŞ -->
+      <section class="tab-panel" id="tab-overview">
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>5 Konsept × 3 Platform = 15 Kanal Matrisi</h3>
+              <p class="muted">Herhangi bir kanal hücresine tıklayarak hesap bilgilerini, bio'sunu, e-postasını ve istatistiklerini düzenleyebilirsiniz.</p>
+            </div>
+            <div class="legend">
+              <span class="badge badge-tt">TikTok (5)</span>
+              <span class="badge badge-ig">Instagram (5)</span>
+              <span class="badge badge-yt">YouTube (5)</span>
+            </div>
+          </div>
+          <div class="matrix-wrap" id="matrixGrid"></div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>Son Üretilen 9:16 Videolar</h3>
+              <button class="btn btn-ghost btn-sm" data-goto="studio">Stüdyoya Git →</button>
+            </div>
+            <div id="recentOutputs"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h3>QLineMC Sunucu Kimliği</h3>
+              <span class="badge badge-emerald">Aktif Strateji</span>
+            </div>
+            <div id="serverIdentityBox"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: 15 KANAL YÖNETİMİ -->
+      <section class="tab-panel" id="tab-channels">
+        <div class="toolbar">
+          <input type="text" id="chSearch" class="input" placeholder="Kanal adı, @handle, e-posta veya not ara..." />
+          <select id="chFilterPlatform" class="select">
+            <option value="all">Tüm Platformlar (15)</option>
+            <option value="TikTok">TikTok</option>
+            <option value="Instagram">Instagram</option>
+            <option value="YouTube">YouTube</option>
+          </select>
+          <select id="chFilterPillar" class="select">
+            <option value="all">Tüm Konseptler (5)</option>
+          </select>
+          <select id="chFilterStatus" class="select">
+            <option value="all">Tüm Durumlar</option>
+            <option value="Kurulum Bekliyor">Kurulum Bekliyor</option>
+            <option value="Hazır">Hazır</option>
+            <option value="Aktif">Aktif</option>
+            <option value="Duraklatıldı">Duraklatıldı</option>
+          </select>
+          <button class="btn btn-primary" id="btnAddChannel">+ Kanal Ekle</button>
+        </div>
+
+        <div class="channel-grid" id="channelCards"></div>
+      </section>
+
+      <!-- TAB 3: AI VİDEO STÜDYOSU -->
+      <section class="tab-panel" id="tab-studio">
+        <div class="studio-layout">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>AI Senaryo & 9:16 Video Render Stüdyosu</h3>
+                <p class="muted">@craftavia formülleriyle Gemini senaryosu üretin, Edge-TTS Türkçe ses + sarı vurgulu kinetik altyazı ile gerçek MP4 çıkarın.</p>
+              </div>
+              <span class="badge badge-gold">1080×1920 • 30 FPS</span>
+            </div>
+
+            <div class="form-grid">
+              <div class="field col-2">
+                <label>Video Konusu / Fikri</label>
+                <input id="stTopic" class="input" placeholder="Örn: Tam set Netherite oyuncuyu tek piston tuzağıyla düşürdüm" value="Tam set Netherite oyuncuyu tek piston tuzağıyla düşürdüm" />
+              </div>
+
+              <div class="field">
+                <label>Viral Format (@craftavia Şablonu)</label>
+                <select id="stFormat" class="select">
+                  <option value="skit">TrapPvP Tuzak Skeci (Canlandırma • 17-25 sn)</option>
+                  <option value="pvp_promo">TrapPvP / BoxPvP Tanıtımı (22-30 sn)</option>
+                  <option value="record_story">Oyuncu Rekoru & İstatistik (25-35 sn)</option>
+                  <option value="rich_vs_poor">Zengin vs Fakir TrapPvP Dizisi (40-55 sn)</option>
+                  <option value="guide">TrapPvP Tuzak Rehberi (22-30 sn)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label>QLineMC Oyun Modu</label>
+                <select id="stGameMode" class="select">
+                  <option value="TrapPvP">TrapPvP</option>
+                  <option value="BoxPvP">BoxPvP</option>
+                  <option value="Practice">Practice</option>
+                  <option value="GensPvP">GensPvP</option>
+                  <option value="Parkour">Parkour</option>
+                </select>
+              </div>
+
+              <div class="field col-2 studio-actions-row">
+                <button class="btn btn-gold" id="btnGenScript">✦ Gemini ile Senaryo Üret</button>
+                <button class="btn btn-ghost" id="btnGenOffline">⚡ Hızlı Şablon Doldur</button>
+              </div>
+
+              <div class="field col-2">
+                <label>Video Başlığı</label>
+                <input id="stTitle" class="input" placeholder="Kısa, vurucu başlık" />
+              </div>
+
+              <div class="field">
+                <label>Üst Marka Rozeti</label>
+                <input id="stBadgeTop" class="input" value="PLAY.QLINEMC.NET" />
+              </div>
+
+              <div class="field">
+                <label>Alt Mod Rozeti</label>
+                <input id="stBadgeSub" class="input" value="QLINEMC TRAPPVP" />
+              </div>
+
+              <div class="field col-2">
+                <label>Üst Kanca Başlığı (Opsiyonel — PvP / Rehber formatı için)</label>
+                <input id="stHookHeader" class="input" placeholder="Örn: TÜRK PVP SUNUCUSU ARAYAN?" />
+              </div>
+
+              <div class="field col-2">
+                <label>Türkçe Seslendirme & Kinetik Altyazı Metni</label>
+                <textarea id="stScript" class="textarea" rows="4" placeholder="Seslendirilecek tam Türkçe metin..."></textarea>
+              </div>
+
+              <div class="field col-2">
+                <label>Açıklama + Hashtag (Paylaşım Metni)</label>
+                <textarea id="stCaption" class="textarea" rows="3" placeholder="Açıklama, yorum sorusu ve etiketler..."></textarea>
+              </div>
+
+              <div class="field">
+                <label>Stüdyo Seslendirme (Gemini 3.8 Flash TTS)</label>
+                <select id="stVoice" class="select">
+                  <option value="enerjik_erkek">Enerjik Gaming Anlatıcı (Puck — Önerilen)</option>
+                  <option value="komedi_skec">Skeç / Şaşkın Tepkili (Fenrir)</option>
+                  <option value="epik_anlatici">Belgesel / Savaş & Rekor (Charon)</option>
+                  <option value="samimi_kadin">Dinamik Kadın Oyuncu (Kore)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label>Video Çözünürlüğü</label>
+                <select id="stRate" class="select">
+                  <option value="720p">720p → 1080×1920 Master (Hızlı)</option>
+                  <option value="1080p">Native 1080p Full HD (Ultra Kalite)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label>Görsel Üretim Motoru</label>
+                <select id="stRenderMode" class="select">
+                  <option value="cinematic_pro">★ PRO 3D Shader Sahneler + Gemini 3.8 TTS + SFX (40 sn)</option>
+                  <option value="gameplay_pro">★ PRO Gerçek Minecraft Klip + Gemini 3.8 TTS (assets/gameplay)</option>
+                  <option value="omni_pro">Gemini Omni 1.2 Flash Canlı AI Video (Beta / Yavaş)</option>
+                </select>
+              </div>
+
+              <div class="field checkbox-field">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="stCanlandirma" checked />
+                  <span>Sol alta "Canlandırma" şeffaflık etiketi ekle</span>
+                </label>
+              </div>
+
+              <div class="field col-2">
+                <label>Gemini Omni AI Video Prompt (AI Modu İçin İngilizce)</label>
+                <input id="stAiPrompt" class="input" placeholder="Vertical 9:16 Minecraft cinematic scene..." />
+              </div>
+
+              <div class="field col-2 studio-actions-row">
+                <button class="btn btn-primary" id="btnRenderVideo">▶ 9:16 MP4 Video Render Et</button>
+                <button class="btn btn-ghost" id="btnSaveToCalendar">＋ İçerik Takvimine Kaydet</button>
+              </div>
+            </div>
+
+            <div class="status-bar" id="studioStatus">Hazır. Senaryo üretin veya doğrudan render başlatın.</div>
+          </div>
+
+          <!-- Sağ 9:16 Telefon Önizleme -->
+          <div class="card phone-card">
+            <div class="card-head">
+              <h3>9:16 Önizleme</h3>
+              <a id="downloadVideoBtn" class="btn btn-ghost btn-sm hidden" download>⬇ İndir</a>
+            </div>
+            <div class="phone-frame">
+              <video id="previewPlayer" controls playsinline class="hidden"></video>
+              <div id="previewEmpty" class="phone-empty">
+                <div class="phone-icon">▶</div>
+                <p>Henüz video render edilmedi.</p>
+                <span>Soldan "9:16 MP4 Video Render Et" butonuna tıklayın, gerçek MP4 burada oynatılsın.</span>
+              </div>
+            </div>
+            <div id="renderMeta" class="render-meta muted"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3B: CANLI GÖZ & KAMERA -->
+      <section class="tab-panel" id="tab-eye">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>1. Sunucu RCON Kamera Bağlantısı</h3>
+                <p class="muted">QLineMC sunucuna bağlanıp kamera hesabını (QLineCam) spectator yap, oyuncuları takip et veya 360° sinematik uçuş başlat.</p>
+              </div>
+              <span class="badge badge-emerald" id="rconBadge">Bağlantı Bekliyor</span>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label>Sunucu RCON IP / Host</label>
+                <input id="rconHost" class="input" placeholder="127.0.0.1 veya play.qlinemc.net" />
+              </div>
+              <div class="field">
+                <label>RCON Port</label>
+                <input id="rconPort" type="number" class="input" value="25575" />
+              </div>
+              <div class="field">
+                <label>RCON Şifresi</label>
+                <input id="rconPass" type="password" class="input" placeholder="server.properties -> rcon.password" />
+              </div>
+              <div class="field">
+                <label>Kamera Oyuncu Adı</label>
+                <input id="rconCam" class="input" value="QLineCam" />
+              </div>
+              <div class="field col-2 studio-actions-row">
+                <button class="btn btn-primary btn-sm" id="btnSaveRcon">💾 Kaydet</button>
+                <button class="btn btn-gold btn-sm" id="btnTestRcon">⚡ Bağlantıyı Test Et (Oyuncular)</button>
+                <button class="btn btn-ghost btn-sm" id="btnPrepCam">👻 Kamerayı Hazırla (Spectator)</button>
+                <button class="btn btn-ghost btn-sm" id="btnOrbitCam">🎥 360° Arena Drone Uçuşu</button>
+              </div>
+              <div class="field">
+                <label>Takip Edilecek Oyuncu</label>
+                <input id="rconTarget" class="input" placeholder="Örn: YusufPvP" />
+              </div>
+              <div class="field" style="display:flex;align-items:flex-end">
+                <button class="btn btn-ghost btn-sm full-w" id="btnFollowPlayer">🎯 Oyuncuya Işınla (/tp)</button>
+              </div>
+            </div>
+            <div class="status-bar" id="rconStatus">RCON ayarlarını girip "Bağlantıyı Test Et" butonuna basın.</div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>2. Minecraft Pencere Gözü & Kayıt</h3>
+                <p class="muted">Açık Minecraft (PrismLauncher + Shaders) penceresini görür, analiz eder ve doğrudan 9:16 kaydedip AI ile kurgular.</p>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="btnScanWin">↻ Pencere Tara</button>
+            </div>
+            <div class="form-grid">
+              <div class="field col-2">
+                <label>Algılanan Minecraft Penceresi</label>
+                <select id="mcWinSelect" class="select"></select>
+              </div>
+              <div class="field">
+                <label>Kayıt Süresi (Saniye)</label>
+                <select id="recDuration" class="select">
+                  <option value="15">15 saniye (Hızlı Klip)</option>
+                  <option value="25">25 saniye (Standart)</option>
+                  <option value="45">45 saniye (Uzun Aksiyon)</option>
+                  <option value="60">60 saniye</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>AI Seslendirme</label>
+                <select id="eyeVoice" class="select">
+                  <option value="enerjik_erkek">Enerjik Gaming (Puck)</option>
+                  <option value="komedi_skec">Skeç / Şaşkın (Fenrir)</option>
+                  <option value="epik_anlatici">Belgesel / Rekor (Charon)</option>
+                  <option value="samimi_kadin">Dinamik Kadın (Kore)</option>
+                </select>
+              </div>
+              <div class="field col-2">
+                <label>Yönetmen Notu (Opsiyonel)</label>
+                <input id="eyeHint" class="input" placeholder="Örn: TrapPvP köprü tuzağında Netherite set düşüyor" />
+              </div>
+              <div class="field col-2 studio-actions-row">
+                <button class="btn btn-gold" id="btnLiveSnapshot">👁️ Canlı Göz (Ekranı Gör & Analiz Et)</button>
+                <button class="btn btn-primary" id="btnAutoShoot">🤖 Tam Otonom Sahne (Bot Aktörler + Tuzak + Kurgu)</button>
+                <button class="btn btn-ghost" id="btnRecAndDirect">🔴 Kaydet + Kurgula</button>
+                <button class="btn btn-ghost" id="btnRecOnly">⏺ Ham Kaydet</button>
+              </div>
+            </div>
+            <div class="status-bar" id="eyeStatus">Hazır. PrismLauncher ile Minecraft'ı açtığınızda pencere otomatik algılanır.</div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>Canlı Göz Önizleme & AI Yorumu</h3>
+              <span class="badge badge-gold">Gemini 4 Neon Vision</span>
+            </div>
+            <div id="eyeVisionBox" class="muted">Henüz ekran görüntüsü alınmadı. "Canlı Göz" butonuna bastığınızda AI Minecraft ekranını görüp analizini buraya yazar.</div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Ham Minecraft Klipleri (assets/raw_captures)</h3>
+              <span class="badge badge-emerald">OBS / ReplayMod / Canlı Kayıt</span>
+            </div>
+            <p class="muted" style="margin-bottom:10px">Kendi çektiğiniz ham klipleri <code>assets/raw_captures/</code> klasörüne atıp tek tıkla AI Yönetmen Gözü'ne kurgulatabilirsiniz.</p>
+            <div id="rawClipsList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: İÇERİK TAKVİMİ -->
+      <section class="tab-panel" id="tab-calendar">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>İçerik Takvimi & 15 Kanal Dağıtım Kuyruğu</h3>
+              <p class="muted">1 video üret → ilgili konseptin TikTok, Instagram ve YouTube kanallarına tek tıkla dağıt.</p>
+            </div>
+            <button class="btn btn-primary btn-sm" data-goto="studio">+ Yeni İçerik Üret</button>
+          </div>
+          <div id="calendarList" class="video-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: @CRAFTAVIA ANALİZİ -->
+      <section class="tab-panel" id="tab-competitor">
+        <div class="card" id="competitorSummary"></div>
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>@craftavia En Çok İzlenen Videolar</h3>
+              <span class="badge badge-gold">Canlı Tarayıcı Verisi</span>
+            </div>
+            <div id="competitorTopTable"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h3>Kanca (Hook) Kütüphanesi → QLineMC</h3>
+              <span class="badge badge-emerald">Tek Tıkla Stüdyoya Aktar</span>
+            </div>
+            <div id="hookLibrary"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: ALTYAPI & REPOLAR -->
+      <section class="tab-panel" id="tab-infra">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>Sistem, Video Motoru & Klonlanan Repolar</h3>
+              <span class="badge badge-emerald">Yerel Çalışma Ortamı</span>
+            </div>
+            <div id="infraDetails"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h3>15 Hesap Güvenli Kurulum & Bağlantı Rehberi</h3>
+              <span class="badge badge-gold">Platform Kurallarına Uygun</span>
+            </div>
+            <div class="guide-box">
+              <p>TikTok, Instagram ve YouTube güvenlik/CAPTCHA ve doğrulama politikaları gereği 15 hesabın otomatik botla açılması hesapların askıya alınmasına yol açar. Doğru ve güvenli operasyon akışı:</p>
+              <ol>
+                <li><strong>5 Konsept × 3 Platform:</strong> Paneldeki 15 kanal kartındaki hazır <code>@handle</code> ve biyografi şablonlarını kopyalayarak hesapları manuel ve temiz şekilde oluşturun.</li>
+                <li><strong>Panelde Kaydet:</strong> Açtığınız her hesabın URL'sini, bağlı e-postasını ve durumunu <em>15 Kanal Yönetimi</em> sekmesinden <strong>Aktif</strong> olarak güncelleyin.</li>
+                <li><strong>Gameplay Klipleri Ekleyin:</strong> Sunucunuzdan çektiğiniz 10-60 sn dikey/yatay Minecraft kliplerini <code>assets/gameplay/</code> klasörüne atın; motor otomatik 9:16 kırpıp marka + ses + sarı vurgulu altyazı ekler.</li>
+                <li><strong>Tek Üretim → 3 Platform:</strong> Stüdyodan çıkardığınız filigransız <code>.mp4</code> dosyasını ilgili konseptin TikTok, Instagram Reels ve YouTube Shorts hesaplarında paylaşın (veya resmi OAuth/Zapier otomasyonuna bağlayın).</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Kanal Düzenleme / Ekleme Modalı -->
+  <div class="modal-backdrop hidden" id="channelModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="modalTitle">Kanal Bilgilerini Düzenle</h3>
+        <button class="icon-close" id="closeModal">✕</button>
+      </div>
+      <div class="form-grid">
+        <input type="hidden" id="mId" />
+        <div class="field">
+          <label>Platform</label>
+          <select id="mPlatform" class="select">
+            <option value="TikTok">TikTok</option>
+            <option value="Instagram">Instagram</option>
+            <option value="YouTube">YouTube</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Konsept (Marka Sütunu)</label>
+          <select id="mPillar" class="select"></select>
+        </div>
+        <div class="field">
+          <label>Kanal Görünen Adı</label>
+          <input id="mName" class="input" />
+        </div>
+        <div class="field">
+          <label>Kullanıcı Adı (@Handle)</label>
+          <input id="mHandle" class="input" />
+        </div>
+        <div class="field col-2">
+          <label>Profil URL</label>
+          <input id="mUrl" class="input" />
+        </div>
+        <div class="field">
+          <label>Hesap Durumu</label>
+          <select id="mStatus" class="select">
+            <option value="Kurulum Bekliyor">Kurulum Bekliyor</option>
+            <option value="Hazır">Hazır</option>
+            <option value="Aktif">Aktif</option>
+            <option value="Duraklatıldı">Duraklatıldı</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Paylaşım Takvimi</label>
+          <input id="mSchedule" class="input" placeholder="Her gün 19:00" />
+        </div>
+        <div class="field">
+          <label>Bağlı E-Posta</label>
+          <input id="mEmail" class="input" placeholder="ornek@qlinemc.net" />
+        </div>
+        <div class="field">
+          <label>Şifre Yöneticisi / Kasa Referansı</label>
+          <input id="mCredRef" class="input" placeholder="Vault / QLineMC-01" />
+        </div>
+        <div class="field">
+          <label>Takipçi</label>
+          <input id="mFollowers" type="number" class="input" value="0" />
+        </div>
+        <div class="field">
+          <label>Toplam İzlenme</label>
+          <input id="mViews" type="number" class="input" value="0" />
+        </div>
+        <div class="field">
+          <label>Toplam Beğeni</label>
+          <input id="mLikes" type="number" class="input" value="0" />
+        </div>
+        <div class="field">
+          <label>Yayınlanan Video</label>
+          <input id="mVideos" type="number" class="input" value="0" />
+        </div>
+        <div class="field col-2">
+          <label>Biyografi Şablonu</label>
+          <textarea id="mBio" class="textarea" rows="3"></textarea>
+        </div>
+        <div class="field col-2">
+          <label>Sabit Etiketler (virgülle ayırın)</label>
+          <input id="mTags" class="input" />
+        </div>
+        <div class="field col-2">
+          <label>Notlar</label>
+          <textarea id="mNotes" class="textarea" rows="2"></textarea>
+        </div>
+        <div class="field col-2 checkbox-field">
+          <label class="checkbox-label">
+            <input type="checkbox" id="mApi" />
+            <span>Resmi API / OAuth paylaşım bağlantısı aktif</span>
+          </label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-danger hidden" id="btnDeleteChannel">Kanalı Sil</button>
+        <div class="spacer"></div>
+        <button class="btn btn-ghost" id="btnCancelModal">İptal</button>
+        <button class="btn btn-primary" id="btnSaveChannel">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

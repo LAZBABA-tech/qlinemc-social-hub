@@ -1,0 +1,13 @@
+name: QLineCam
+version: 1.0.0
+main: net.qlinemc.cam.QLineCamPlugin
+api-version: '1.21'
+description: QLineMC 20-TPS Smooth Cinematic Camera & TrapPvP Director Plugin
+commands:
+  qcam:
+    description: Sinematik kamera yolu ve TrapPvP sahne kontrolu
+    usage: /qcam <path|stop|trap>
+    permission: qlinecam.use
+permissions:
+  qlinecam.use:
+    default: op
