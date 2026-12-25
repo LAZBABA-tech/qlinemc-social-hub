@@ -72,6 +72,10 @@ function switchTab(tab) {
 
 async function loadState() {
   const res = await fetch("/api/state");
+  if (res.status === 401) {
+    window.location.href = "/login";
+    return;
+  }
   const data = await res.json();
   state.db = data.db;
   state.system = data.system;
@@ -1387,6 +1391,11 @@ document.addEventListener("keydown", (e) => {
     closeCmdk();
     closeVideoLightbox();
   }
+});
+
+document.getElementById("btnLogout")?.addEventListener("click", async () => {
+  await fetch("/api/auth/logout", { method: "POST" });
+  window.location.href = "/login";
 });
 
 setInterval(() => {

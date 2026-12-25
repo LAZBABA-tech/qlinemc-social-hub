@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export DISPLAY=":99"
 export HOST="${HOST:-0.0.0.0}"
-export PORT="${PORT:-3845}"
+export PORT="${PORT:-3221}"
 export LIBGL_ALWAYS_SOFTWARE=1
 export GALLIUM_DRIVER=llvmpipe
 export PYTHON_BIN="${PYTHON_BIN:-$ROOT_DIR/.venv/bin/python}"

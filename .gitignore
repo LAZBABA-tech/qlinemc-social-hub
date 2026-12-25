@@ -8,6 +8,7 @@ qlinecam-plugin/build/
 # Gizli Anahtarlar & Yerel Kimlik Bilgileri (ASLA COMMIT ETME)
 .env
 *.log
+data/.session_secret
 data/camera_config.json
 data/credentials/
 vds-habitat/launcher/.launcher_secret

@@ -24,7 +24,7 @@ cd qlinemc-social-hub
 chmod +x install-ubuntu.sh && sudo ./install-ubuntu.sh
 ```
 - **Sıfır siyah ekran:** `Xvfb :99` (9:16 sanal dikey monitör) + yerleşik **Mesa `llvmpipe`** (`LIBGL_ALWAYS_SOFTWARE=1`) + `xdotool` + FFmpeg `x11grab` otomatik kurulur.
-- **3 adet 7/24 `systemd` servisi:** `qlinemc-xvfb`, `qlinemc-panel` (`http://<VDS-IP>:3845`) ve `qlinemc-autopilot` sistem açılışında otomatik başlar.
+- **3 adet 7/24 `systemd` servisi:** `qlinemc-xvfb`, `qlinemc-panel` (`http://<VDS-IP>:3221`, giriş şifreli!) ve `qlinemc-autopilot` sistem açılışında otomatik başlar.
 - `.env` dosyasına `GEMINI_API_KEY` ekleyip `sudo systemctl restart qlinemc-panel qlinemc-autopilot` demeniz yeterlidir.
 
 ### 4. Sonraki Açılışlar (Tek Tık)
@@ -42,7 +42,7 @@ Masaüstündeki **`QLineMC Studio Panel`** kısayoluna veya **`QLineMC-Baslat.ba
 |---|---|
 | `QLineMC-TekTik-Kurulum.bat` / `install.ps1` | Akıllı donanım algılamalı tek-tık kurulum & masaüstü kısayolu oluşturucu |
 | `QLineMC-Baslat.bat` | Panel + 7/24 Otopilot tek-tık başlatıcı |
-| `dashboard/` | Sıfır harici npm bağımlılıklı Node.js REST API + Soft-Flow Studio SPA (`http://localhost:3845`) |
+| `dashboard/` | Sıfır harici npm bağımlılıklı Node.js REST API + Şifreli Soft-Flow Studio SPA (`http://<IP>:3221`) |
 | `camera-eye/actor_bots/terrain_mapper.js` | Evrensel 3D Harita Tarayıcı v2.0 (7 harita sınıfı, 27×27 radar, taktik & açık kamera açıları) |
 | `camera-eye/actor_bots/smart_actors.js` | 360° uçurum/lav korumalı, harita taktiğine adapte olan Pathfinder PvP aktör botları |
 | `camera-eye/map_adapter.py` | Çoklu bölge harita adaptasyon köprüsü + QLineCam/Spectator kamera planı üretici |

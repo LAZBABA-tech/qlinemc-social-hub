@@ -8,12 +8,101 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 const { spawn } = require("child_process");
 
-const PORT = Number(process.env.PORT || 3845);
+const ROOT_DIR = path.resolve(__dirname, "..");
+
+// Dahili sıfır-bağımlılık .env yükleyici
+(function loadDotEnv() {
+  const envPath = path.join(ROOT_DIR, ".env");
+  if (!fs.existsSync(envPath)) return;
+  for (const rawLine of fs.readFileSync(envPath, "utf-8").split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq === -1) continue;
+    const key = line.slice(0, eq).trim();
+    let val = line.slice(eq + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    if (key && process.env[key] === undefined) {
+      process.env[key] = val;
+    }
+  }
+})();
+
+const PORT = Number(process.env.PORT || 3221);
 const HOST = process.env.HOST || (process.env.VDS_PUBLIC === "1" ? "0.0.0.0" : "127.0.0.1");
 const PY_BIN = process.env.PYTHON_BIN || (process.platform === "win32" ? "python" : "python3");
-const ROOT_DIR = path.resolve(__dirname, "..");
+const AUTH_ENABLED = process.env.PANEL_AUTH_DISABLED !== "1";
+const PANEL_PASSWORD = (process.env.PANEL_PASSWORD || "").trim() || "QLineMC2026!";
+const SESSION_COOKIE = "qline_session";
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const SESSION_SECRET_PATH = path.join(ROOT_DIR, "data", ".session_secret");
+
+function getSessionSecret() {
+  if (fs.existsSync(SESSION_SECRET_PATH)) {
+    return fs.readFileSync(SESSION_SECRET_PATH, "utf-8").trim();
+  }
+  const sec = crypto.randomBytes(32).toString("hex");
+  fs.mkdirSync(path.dirname(SESSION_SECRET_PATH), { recursive: true });
+  fs.writeFileSync(SESSION_SECRET_PATH, sec, "utf-8");
+  return sec;
+}
+const SESSION_SECRET = getSessionSecret();
+const loginAttempts = new Map();
+
+function sha256Buf(str) {
+  return crypto.createHash("sha256").update(String(str)).digest();
+}
+
+function verifyPassword(input) {
+  return crypto.timingSafeEqual(sha256Buf(input || ""), sha256Buf(PANEL_PASSWORD));
+}
+
+function createSessionToken() {
+  const exp = String(Date.now() + SESSION_TTL_MS);
+  const sig = crypto.createHmac("sha256", SESSION_SECRET).update(`${exp}:${PANEL_PASSWORD}`).digest("hex");
+  return `${exp}.${sig}`;
+}
+
+function parseCookies(req) {
+  const out = {};
+  const raw = req.headers.cookie || "";
+  for (const part of raw.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx > 0) {
+      out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
+    }
+  }
+  return out;
+}
+
+function isAuthenticated(req) {
+  if (!AUTH_ENABLED) return true;
+  const cookies = parseCookies(req);
+  const tok = cookies[SESSION_COOKIE];
+  if (!tok || !tok.includes(".")) return false;
+  const [exp, sig] = tok.split(".");
+  if (!exp || !sig || Number(exp) < Date.now()) return false;
+  const expected = crypto.createHmac("sha256", SESSION_SECRET).update(`${exp}:${PANEL_PASSWORD}`).digest("hex");
+  if (sig.length !== expected.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+}
+
+function checkRateLimit(ip) {
+  const now = Date.now();
+  const rec = loginAttempts.get(ip) || { count: 0, resetAt: now + 5 * 60 * 1000 };
+  if (now > rec.resetAt) {
+    rec.count = 0;
+    rec.resetAt = now + 5 * 60 * 1000;
+  }
+  loginAttempts.set(ip, rec);
+  return rec;
+}
+
 const PUBLIC_DIR = path.join(__dirname, "public");
 const DB_PATH = path.join(ROOT_DIR, "data", "db.json");
 const OUTPUTS_DIR = path.join(ROOT_DIR, "outputs");
@@ -207,6 +296,60 @@ const server = http.createServer(async (req, res) => {
   try {
     const parsed = new URL(req.url, `http://localhost:${PORT}`);
     const pathname = decodeURIComponent(parsed.pathname);
+
+    // === KİMLİK DOĞRULAMA (GİRİŞ ŞİFRESİ) UÇ NOKTALARI ===
+    if (pathname === "/api/auth/status" && req.method === "GET") {
+      return sendJson(res, 200, { authEnabled: AUTH_ENABLED, authenticated: isAuthenticated(req) });
+    }
+
+    if (pathname === "/api/auth/login" && req.method === "POST") {
+      const ip = req.socket.remoteAddress || "unknown";
+      const lim = checkRateLimit(ip);
+      if (lim.count >= 10) {
+        return sendJson(res, 429, { error: "Çok fazla hatalı deneme. 5 dakika sonra tekrar deneyin." });
+      }
+      const body = await readBody(req);
+      if (!verifyPassword(body.password)) {
+        lim.count += 1;
+        return sendJson(res, 401, { error: "Hatalı şifre. Lütfen tekrar deneyin." });
+      }
+      lim.count = 0;
+      const token = createSessionToken();
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Set-Cookie": `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`,
+        "Cache-Control": "no-store",
+      });
+      return res.end(JSON.stringify({ ok: true }));
+    }
+
+    if (pathname === "/api/auth/logout" && req.method === "POST") {
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Set-Cookie": `${SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`,
+      });
+      return res.end(JSON.stringify({ ok: true }));
+    }
+
+    if (pathname === "/login" && req.method === "GET") {
+      if (isAuthenticated(req)) {
+        res.writeHead(302, { Location: "/" });
+        return res.end();
+      }
+      const loginFile = path.join(PUBLIC_DIR, "login.html");
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      return fs.createReadStream(loginFile).pipe(res);
+    }
+
+    // Giriş sayfasının ihtiyaç duyduğu statik dosyalar hariç tüm isteklerde oturum zorunlu!
+    const publicAssets = new Set(["/logo.png", "/styles.css"]);
+    if (!publicAssets.has(pathname) && !isAuthenticated(req)) {
+      if (pathname.startsWith("/api/") || pathname.startsWith("/outputs/") || pathname.startsWith("/raw/") || pathname.startsWith("/snapshots/")) {
+        return sendJson(res, 401, { error: "Oturum gerekli. Lütfen giriş yapın.", loginUrl: "/login" });
+      }
+      res.writeHead(302, { Location: "/login" });
+      return res.end();
+    }
 
     // API endpoints
     if (pathname === "/api/state" && req.method === "GET") {

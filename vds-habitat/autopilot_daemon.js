@@ -161,7 +161,7 @@ async function executeCycle(triggerSource = "schedule") {
       `Dosya: ${dir.fileName || "outputs/"} (${dir.duration || "?"} sn)\nÖzet: ${dir.visual_summary || "Kurgulandı ve yönetim paneline eklendi."}`,
       [
         { name: "Senaryo", value: scenario, inline: true },
-        { name: "Panel", value: "http://localhost:3845", inline: true },
+        { name: "Panel", value: `http://localhost:${process.env.PORT || 3221}`, inline: true },
       ]
     );
     return { ok: true, scenario, directed: dir, notif };

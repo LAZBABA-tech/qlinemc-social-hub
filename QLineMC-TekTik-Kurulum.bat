@@ -24,7 +24,7 @@ if %EXITCODE% NEQ 0 (
 )
 
 echo ========================================================================
-echo   KURULUM TAMAMLANDI! Paneliniz acildi: http://localhost:3845
+echo   KURULUM TAMAMLANDI! Paneliniz acildi: http://localhost:3221
 echo   Sonraki acilislar icin masaustundeki "QLineMC Studio Panel"
 echo   kisayoluna veya "QLineMC-Baslat.bat" dosyasina cift tiklayabilirsiniz.
 echo ========================================================================

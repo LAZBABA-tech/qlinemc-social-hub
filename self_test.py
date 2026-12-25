@@ -4,17 +4,56 @@ QLineMC Social Hub — Kapsamlı Uçtan Uca Sağlık, Güvenlik & Entegrasyon Te
 Çalıştırma: python self_test.py
 """
 
+import http.cookiejar
 import json
 import os
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 RESULTS = []
+
+
+def _load_env_val(key: str, default: str) -> str:
+    if os.environ.get(key):
+        return os.environ[key]
+    env_p = ROOT / ".env"
+    if env_p.exists():
+        for ln in env_p.read_text(encoding="utf-8", errors="ignore").splitlines():
+            ln = ln.strip()
+            if ln.startswith(f"{key}="):
+                return ln.split("=", 1)[1].strip().strip('"').strip("'")
+    return default
+
+
+PANEL_PORT = int(_load_env_val("PORT", "3221"))
+PANEL_BASE = f"http://127.0.0.1:{PANEL_PORT}"
+PANEL_PASS = _load_env_val("PANEL_PASSWORD", "QLineMC2026!")
+_AUTH_OPENER = None
+
+
+def get_auth_opener():
+    global _AUTH_OPENER
+    if _AUTH_OPENER is not None:
+        return _AUTH_OPENER
+    cj = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+    req = urllib.request.Request(
+        f"{PANEL_BASE}/api/auth/login",
+        data=json.dumps({"password": PANEL_PASS}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with opener.open(req, timeout=6) as r:
+        if r.status != 200:
+            raise AssertionError(f"Giriş başarısız: HTTP {r.status}")
+    _AUTH_OPENER = opener
+    return opener
 
 
 def check(name: str, fn):
@@ -116,11 +155,12 @@ def test_script_generator_live():
 
 
 def test_dashboard_live_endpoints():
+    opener = get_auth_opener()
     for ep in ("/api/state", "/api/habitat/status", "/api/eye/status"):
-        with urllib.request.urlopen(f"http://127.0.0.1:3845{ep}", timeout=6) as r:
+        with opener.open(f"{PANEL_BASE}{ep}", timeout=6) as r:
             if r.status != 200:
                 raise AssertionError(f"{ep} HTTP {r.status}")
-    return "Panel API (/state, /habitat/status, /eye/status) HTTP 200"
+    return f"Panel API ({PANEL_BASE}: /state, /habitat/status, /eye/status) HTTP 200"
 
 
 def test_qlinecam_jar():
@@ -131,7 +171,8 @@ def test_qlinecam_jar():
 
 
 def test_map_adapter_v2():
-    with urllib.request.urlopen("http://127.0.0.1:3845/api/map-adapter/summary", timeout=8) as r:
+    opener = get_auth_opener()
+    with opener.open(f"{PANEL_BASE}/api/map-adapter/summary", timeout=8) as r:
         if r.status != 200:
             raise AssertionError(f"/api/map-adapter/summary HTTP {r.status}")
         data = json.loads(r.read().decode("utf-8"))
@@ -150,11 +191,42 @@ def test_one_click_and_autopilot():
         p = ROOT / fname
         if not p.exists():
             raise FileNotFoundError(f"{fname} bulunamadı")
-    with urllib.request.urlopen("http://127.0.0.1:3845/api/autopilot", timeout=6) as r:
+    opener = get_auth_opener()
+    with opener.open(f"{PANEL_BASE}/api/autopilot", timeout=6) as r:
         if r.status != 200:
             raise AssertionError(f"/api/autopilot HTTP {r.status}")
         ap = json.loads(r.read().decode("utf-8"))
     return f"Tek-tık kurulum (.bat/.ps1) + 7/24 Otopilot API OK (saatler: {ap.get('scheduleHours')})"
+
+
+def test_password_gate_and_port_3221():
+    # 1. Oturumsuz erişim 401 dönmeli!
+    try:
+        urllib.request.urlopen(f"{PANEL_BASE}/api/state", timeout=5)
+        raise AssertionError("Oturumsuz /api/state erişimi engellenmedi!")
+    except urllib.error.HTTPError as e:
+        if e.code != 401:
+            raise AssertionError(f"Beklenen 401 yerine HTTP {e.code} geldi")
+    # 2. Hatalı şifre 401 dönmeli!
+    bad_req = urllib.request.Request(
+        f"{PANEL_BASE}/api/auth/login",
+        data=json.dumps({"password": "YANLIS_SIFRE_123"}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        urllib.request.urlopen(bad_req, timeout=5)
+        raise AssertionError("Hatalı şifre kabul edildi!")
+    except urllib.error.HTTPError as e:
+        if e.code != 401:
+            raise AssertionError(f"Hatalı şifre için 401 bekleniyordu, {e.code} geldi")
+    # 3. Doğru şifre ile giriş & oturumlu erişim 200 dönmeli!
+    opener = get_auth_opener()
+    with opener.open(f"{PANEL_BASE}/api/auth/status", timeout=5) as r:
+        st = json.loads(r.read().decode("utf-8"))
+    if not st.get("authenticated"):
+        raise AssertionError("Oturum çerezi doğrulanamadı")
+    return f"Port {PANEL_PORT} aktif: yetkisiz 401, yanlış şifre 401, imzalı HttpOnly çerez 200 OK"
 
 
 def test_cross_platform_ubuntu_ready():
@@ -204,6 +276,7 @@ def main():
     check("10. Tek-Tık Kurulum & 7/24 Otopilot", test_one_click_and_autopilot)
     check("11. Çift Platform (Windows + Ubuntu VDS)", test_cross_platform_ubuntu_ready)
     check("12. 360° Akıllı Bot & Çoklu Bölge LOS", test_smart_bots_and_all_zones_los)
+    check("13. Şifreli Panel Girişi & Port 3221", test_password_gate_and_port_3221)
 
     passed = sum(1 for r in RESULTS if r["status"] == "PASS")
     failed = sum(1 for r in RESULTS if r["status"] == "FAIL")

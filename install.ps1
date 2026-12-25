@@ -139,6 +139,6 @@ python (Join-Path $Root "self_test.py")
 
 Write-Host ""
 Write-Host "=================================================================" -ForegroundColor Green
-Write-Host "  HER SEY HAZIR! Panel: http://localhost:3845" -ForegroundColor Green
+Write-Host "  HER SEY HAZIR! Panel: http://localhost:3221" -ForegroundColor Green
 Write-Host "  Tek-tik acilis: QLineMC-Baslat.bat veya Masaustu Kisayolu" -ForegroundColor White
 Write-Host "=================================================================" -ForegroundColor Green

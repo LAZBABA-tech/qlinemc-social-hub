@@ -40,6 +40,13 @@ if [ "$NEED_NODE" -eq 1 ]; then
   apt-get install -y -qq nodejs
 fi
 
+# 1.5. 4 GB NVMe Swap (8 GB RAM VDS'lerde bellek taşma sigortası)
+if [ "$(swapon --show | wc -l)" -eq 0 ] && [ ! -f /swapfile ]; then
+  echo "[1.5] 4 GB NVMe Swap alanı oluşturuluyor..."
+  fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
+  grep -q '/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
 # 2. İzole Python sanal ortamı (.venv — Ubuntu 24.04 PEP-668 tam uyumlu!)
 echo "[2/7] Python sanal ortamı (.venv) ve AI/Video paketleri kuruluyor..."
 if [ ! -d "$VENV_DIR" ]; then
@@ -75,14 +82,25 @@ for slug in viaversion viabackwards; do
   fi
 done
 
-# .env şablonu
+# .env şablonu + otomatik güçlü panel şifresi (yoksa)
 if [ ! -f "$ROOT_DIR/.env" ] && [ -f "$ROOT_DIR/.env.example" ]; then
   cp "$ROOT_DIR/.env.example" "$ROOT_DIR/.env"
 fi
+if [ -f "$ROOT_DIR/.env" ]; then
+  if [ -n "${PANEL_PASSWORD:-}" ]; then
+    sed -i "s|^PANEL_PASSWORD=.*|PANEL_PASSWORD=${PANEL_PASSWORD}|" "$ROOT_DIR/.env"
+  elif grep -q '^PANEL_PASSWORD=QLineMC2026!$' "$ROOT_DIR/.env"; then
+    GEN_PASS="QLine-$(openssl rand -hex 4)"
+    sed -i "s|^PANEL_PASSWORD=.*|PANEL_PASSWORD=${GEN_PASS}|" "$ROOT_DIR/.env"
+  fi
+  if [ -n "${GEMINI_API_KEY:-}" ]; then
+    sed -i "s|^GEMINI_API_KEY=.*|GEMINI_API_KEY=${GEMINI_API_KEY}|" "$ROOT_DIR/.env"
+  fi
+fi
 chown -R "$RUN_USER":"$RUN_USER" "$ROOT_DIR" || true
 
-# 6. 3 Adet 7/24 systemd Servisi (Xvfb Sanal 9:16 Ekran + Soft-Flow Panel + 7/24 Otopilot)
-echo "[6/7] 7/24 systemd servisleri (Xvfb, Panel:3845, Otopilot) kuruluyor..."
+# 6. 3 Adet 7/24 systemd Servisi (Xvfb Sanal 9:16 Ekran + Soft-Flow Panel:3221 + 7/24 Otopilot)
+echo "[6/7] 7/24 systemd servisleri (Xvfb, Panel:3221, Otopilot) kuruluyor..."
 if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
   cat >/etc/systemd/system/qlinemc-xvfb.service <<EOF
 [Unit]
@@ -102,7 +120,7 @@ EOF
 
   cat >/etc/systemd/system/qlinemc-panel.service <<EOF
 [Unit]
-Description=QLineMC Soft-Flow 15-Channel AI Studio Panel (Port 3845)
+Description=QLineMC Soft-Flow 15-Channel AI Studio Panel (Port 3221)
 After=network.target qlinemc-xvfb.service
 
 [Service]
@@ -111,7 +129,7 @@ User=$RUN_USER
 WorkingDirectory=$ROOT_DIR
 EnvironmentFile=-$ROOT_DIR/.env
 Environment=HOST=0.0.0.0
-Environment=PORT=3845
+Environment=PORT=3221
 Environment=DISPLAY=:99
 Environment=PYTHON_BIN=$PY_BIN
 Environment=LIBGL_ALWAYS_SOFTWARE=1
@@ -149,7 +167,7 @@ EOF
   systemctl daemon-reload
   systemctl enable --now qlinemc-xvfb.service qlinemc-panel.service qlinemc-autopilot.service
   if command -v ufw >/dev/null 2>&1; then
-    ufw allow 3845/tcp >/dev/null 2>&1 || true
+    ufw allow 3221/tcp >/dev/null 2>&1 || true
   fi
   sleep 2
 fi
@@ -159,10 +177,12 @@ echo "[7/7] Sistem sağlık testleri (self_test.py) çalıştırılıyor..."
 "$PY_BIN" "$ROOT_DIR/self_test.py" || true
 
 VDS_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+SAVED_PASS="$(grep '^PANEL_PASSWORD=' "$ROOT_DIR/.env" 2>/dev/null | cut -d= -f2-)"
 echo ""
 echo "=================================================================="
 echo "  UBUNTU VDS KURULUMU TAMAMLANDI!"
-echo "  Panel Adresi : http://${VDS_IP:-localhost}:3845"
-echo "  API Anahtarı : nano $ROOT_DIR/.env  -> GEMINI_API_KEY=... ekle"
-echo "                 ardından: sudo systemctl restart qlinemc-panel qlinemc-autopilot"
+echo "  Panel Adresi  : http://${VDS_IP:-localhost}:3221"
+echo "  Giriş Şifresi : ${SAVED_PASS:-QLineMC2026!}"
+echo "  Ayar Dosyası  : nano $ROOT_DIR/.env"
+echo "  Yeniden Başlat: sudo systemctl restart qlinemc-panel qlinemc-autopilot"
 echo "=================================================================="

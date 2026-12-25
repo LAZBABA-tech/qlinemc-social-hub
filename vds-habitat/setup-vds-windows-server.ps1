@@ -90,7 +90,7 @@ python (Join-Path $PSScriptRoot "launcher\qline_launcher.py") --action build-sha
 # 5. Windows Server Firewall & 7/24 Otomatik Başlangıç Görevleri
 Write-Host "[6/6] QLineMC Paneli + 7/24 Otopilot gorevleri ve Firewall (3845) ayarlaniyor..." -ForegroundColor Cyan
 try {
-    New-NetFirewallRule -DisplayName "QLineMC Social Hub Panel" -Direction Inbound -Protocol TCP -LocalPort 3845 -Action Allow -ErrorAction SilentlyContinue | Out-Null
+    New-NetFirewallRule -DisplayName "QLineMC Social Hub Panel" -Direction Inbound -Protocol TCP -LocalPort 3221 -Action Allow -ErrorAction SilentlyContinue | Out-Null
     $action = New-ScheduledTaskAction -Execute "node.exe" -Argument "`"$Root\dashboard\server.js`"" -WorkingDirectory $Root
     $trigger = New-ScheduledTaskTrigger -AtStartup
     Register-ScheduledTask -TaskName "QLineMC-Living-Panel" -Action $action -Trigger $trigger -RunLevel Highest -Force | Out-Null
@@ -103,4 +103,4 @@ try {
 
 Write-Host ""
 Write-Host "KURULUM TAMAMLANDI! Tek-tik baslatmak icin: QLineMC-Baslat.bat" -ForegroundColor Green
-Write-Host "Panel Adresi: http://<VDS-IP>:3845" -ForegroundColor Cyan
+Write-Host "Panel Adresi: http://<VDS-IP>:3221" -ForegroundColor Cyan
