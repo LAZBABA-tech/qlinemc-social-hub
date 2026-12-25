@@ -94,12 +94,19 @@
           <div class="card">
             <div class="card-head">
               <div>
-                <h3>1. Kendine Has Shader: QLineSoft v1.0 (GLSL)</h3>
-                <p class="muted">GPU'suz VDS CPU'sunda (Mesa3D llvmpipe) kasmadan çalışan ACES filmic + soft bloom + zümrüt/altın atmosfer shader'ı.</p>
+                <h3>1. Aktif Shader Seçimi & QLineSoft Laboratuvarı</h3>
+                <p class="muted">Tek tıkla gerçek gölgeli <strong>MakeUp-UltraFast</strong>, sinematik <strong>Complementary Unbound</strong> veya hafif <strong>QLineSoft v1.0</strong> arasında geçiş yap.</p>
               </div>
-              <span class="badge badge-gold">Sıfır Shadow Lag</span>
+              <span class="badge badge-gold" id="activeShaderBadge">Yükleniyor...</span>
             </div>
             <div class="form-grid">
+              <div class="field col-2">
+                <label>Aktif Shader Paketi (Tek Tık Değiştir)</label>
+                <div style="display:flex;gap:8px">
+                  <select id="shaderSelect" class="select"></select>
+                  <button class="btn btn-gold btn-sm" id="btnSwitchShader" style="white-space:nowrap">✓ Shader Değiştir</button>
+                </div>
+              </div>
               <div class="field col-2">
                 <label>Gün Işığı Sıcaklığı (Warmth)</label>
                 <div class="slider-row">
@@ -149,8 +156,8 @@
                 <input id="lServer" class="input" value="127.0.0.1:25565" />
               </div>
               <div class="field">
-                <label>Kamera Profili</label>
-                <input id="lProfile" class="input" value="zenginadamlar" />
+                <label>Kamera Profili (Offline)</label>
+                <input id="lProfile" class="input" value="QLineCam" />
               </div>
               <div class="field col-2 checkbox-field">
                 <label class="checkbox-label">

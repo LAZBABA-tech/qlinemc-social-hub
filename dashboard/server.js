@@ -523,6 +523,18 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    if (pathname === "/api/habitat/set-shader" && req.method === "POST") {
+      const body = await readBody(req);
+      const secPath = path.join(LAUNCHER_DIR, ".launcher_secret");
+      const token = fs.existsSync(secPath) ? fs.readFileSync(secPath, "utf-8").trim() : "";
+      const result = await runPython(
+        "qline_launcher.py",
+        ["--action", "set-shader", "--token", token, "--shader", String(body.shader || "")],
+        LAUNCHER_DIR
+      );
+      return sendJson(res, 200, result);
+    }
+
     if (pathname === "/api/habitat/shader" && req.method === "POST") {
       const body = await readBody(req);
       const secPath = path.join(LAUNCHER_DIR, ".launcher_secret");

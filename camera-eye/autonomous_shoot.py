@@ -24,10 +24,12 @@ from mc_capture import list_minecraft_windows, record_minecraft
 from rcon_director import MinecraftRCON, load_config
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT_DIR / "vds-habitat" / "launcher"))
+from qline_launcher import ensure_secret, launch_standalone
+
 ACTOR_SCRIPT = ROOT_DIR / "camera-eye" / "actor_bots" / "pro_actors.js"
 DIRECTOR_SCRIPT = ROOT_DIR / "video-engine" / "ai_director.py"
 DB_PATH = ROOT_DIR / "data" / "db.json"
-PRISM_EXE = Path(r"C:\Users\yusuf\AppData\Local\Programs\PrismLauncher\prismlauncher.exe")
 RAW_DIR = ROOT_DIR / "assets" / "raw_captures"
 OUT_DIR = ROOT_DIR / "outputs"
 
@@ -104,30 +106,25 @@ def trigger_trap_drop(rcon: MinecraftRCON) -> None:
 
 
 def ensure_camera_in_server(
-    rcon: MinecraftRCON, cam_player: str, instance_name: str, server_addr: str, launch_prism: bool
+    rcon: MinecraftRCON, cam_player: str, _instance_name: str, server_addr: str, launch_cam: bool
 ) -> tuple[dict | None, bool]:
-    """Kamera penceresini bulur veya PrismLauncher ile başlatır; sunucuya girişini RCON ile doğrular."""
+    """Kendi bağımsız QLineBotLauncher v2.0 (0 PrismLauncher) ile kamerayı başlatıp sunucu girişini doğrular."""
     launched_by_us = False
     wins = list_minecraft_windows()
-    if not wins and launch_prism and PRISM_EXE.exists():
-        print(f"[AUTO] PrismLauncher başlatılıyor: instance={instance_name}, profile={cam_player}, server={server_addr}", flush=True)
-        subprocess.Popen(
-            [str(PRISM_EXE), "--launch", instance_name, "--profile", cam_player, "--server", server_addr],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+    if not wins and launch_cam:
+        print(f"[AUTO] Bağımsız QLineBotLauncher v2.0 başlatılıyor: profile={cam_player}, server={server_addr}", flush=True)
+        launch_standalone(server=server_addr, username=cam_player, software_gl=False)
         launched_by_us = True
 
-    # Hem pencerenin açılmasını hem kamera hesabının sunucuya bağlanmasını bekle (max 90 sn)
     win_info = None
-    for sec in range(90):
+    for _ in range(90):
         wins = list_minecraft_windows()
         if wins:
             win_info = wins[0]
         online = rcon.command("list")
         if cam_player.lower() in online.lower() and win_info:
-            print(f"[AUTO] Kamera ({cam_player}) sunucuya bağlandı! Pencere: {win_info['title']}", flush=True)
-            time.sleep(6.0)  # Mojang loading ekranının tamamen kapanması & chunk yüklenmesi
+            print(f"[AUTO] Bağımsız Kamera ({cam_player}) sunucuya bağlandı! Pencere: {win_info['title']}", flush=True)
+            time.sleep(6.0)
             return win_info, launched_by_us
         time.sleep(1.5)
     return win_info, launched_by_us

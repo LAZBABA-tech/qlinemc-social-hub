@@ -93,9 +93,16 @@ async function loadHabitatStatus() {
       <div class="kpi"><div class="kpi-label">Özel Shader</div><div class="kpi-val" style="font-size:20px">${escapeHtml(l.shader_name || "QLineSoft v1.0")}</div><div class="kpi-sub">${l.shader_zip_ready ? "Paket Hazır & Kilitli" : "Derlenmeyi Bekliyor"}</div></div>
       <div class="kpi"><div class="kpi-label">Kod Kilitli Launcher</div><div class="kpi-val" style="font-size:20px">${l.runtime_state?.running ? "ÇALIŞIYOR" : "BEKLEMEDE"}</div><div class="kpi-sub">Token: ${escapeHtml(l.token_fingerprint || "-")}</div></div>
     `;
+    const shSel = document.getElementById("shaderSelect");
+    const availSh = l.available_shaders || [];
+    if (shSel && availSh.length) {
+      shSel.innerHTML = availSh.map((s) => `<option value="${escapeHtml(s)}" ${s === l.shader_name ? "selected" : ""}>${escapeHtml(s)}</option>`).join("");
+    }
+    const shBadge = document.getElementById("activeShaderBadge");
+    if (shBadge) shBadge.textContent = l.shader_name || "Shader Yok";
     document.getElementById("launcherStatus").textContent = l.runtime_state?.running
-      ? `✓ Aktif (PID ${l.runtime_state.pid}) • Sunucu: ${l.runtime_state.server} • Shader: ${l.runtime_state.shader}`
-      : `Hazır (Kilitli Token #${l.token_fingerprint || "-"}) • GPU: ${hw.gpu_detected || "-"}`;
+      ? `✓ Bağımsız QLineBotLauncher v2 Aktif (PID ${l.runtime_state.pid}) • ${l.runtime_state.server} • ${l.runtime_state.shader}`
+      : `Bağımsız Launcher v2 Hazır (0 Prism • ${l.fabric_version || "1.21.4"} • Token #${l.token_fingerprint || "-"})`;
     if (hw.vds_gpu_less_detected) {
       document.getElementById("lSoftGl").checked = true;
     }
@@ -882,6 +889,25 @@ document.getElementById("btnRecOnly").addEventListener("click", () => recordMine
 ].forEach(([inId, outId]) => {
   const el = document.getElementById(inId);
   if (el) el.addEventListener("input", () => (document.getElementById(outId).textContent = Number(el.value).toFixed(2)));
+});
+
+document.getElementById("btnSwitchShader").addEventListener("click", async () => {
+  const shader = document.getElementById("shaderSelect").value;
+  const st = document.getElementById("shaderStatus");
+  st.textContent = `⏳ Shader değiştiriliyor -> ${shader}...`;
+  const res = await fetch("/api/habitat/set-shader", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ shader }),
+  });
+  const d = await res.json();
+  if (res.ok) {
+    st.textContent = `✓ Aktif shader değiştirildi: ${d.active_shader} (Gölge mesafesi: ${d.shadow_distance})`;
+    toast(`Shader değişti: ${d.active_shader}`);
+    loadHabitatStatus();
+  } else {
+    st.textContent = `Hata: ${d.error}`;
+  }
 });
 
 document.getElementById("btnBuildShader").addEventListener("click", async () => {
