@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /**
- * QLineMC Akıllı PvP & Arazi Farkındalıklı Aktör Bot Motoru (smart_actors.js)
- * --------------------------------------------------------------------------
- * Eski kör yürüyen botların yerine:
- *   - mineflayer-pathfinder (gerçek A* rota bulma: duvar/sütun etrafından dolaşır, takılmaz)
- *   - Arazi Tanımlama entegrasyonu (data/terrain_profiles.json -> tuzak merkezi, köprü, lav sınırları!)
- *   - Gerçek Minecraft PvP Mekaniği:
- *       * Mesafe kontrolü (uzaksa pathfinder takip, 2.5–3.8 blokta gerçek bot.attack + jump-crit + W-tap strafe)
- *       * Can < 12 olunca geri çekilme & Altın Elma / Kalkan savunması
- *       * Tuzakçı botu uçurum/tuzak kenarında güvenli mesafe kilidi (asla kendi tuzağına düşmez!)
- *       * Sıkışma (stuck) dedektörü: 1.2 sn hareket yoksa otomatik kurtarma
- *   - Koordinat duyarlı `EVENT:TRAP_TRIGGER` sinyali (arazi haritasındaki gerçek tuzak merkezine göre!)
+ * QLineMC Haritaya Adapte Olan Akıllı PvP Aktör Bot Motoru v2.0 (smart_actors.js)
+ * -------------------------------------------------------------------------------
+ * - data/terrain_profiles.json üzerinden aktif harita profilini otomatik yükler.
+ * - 360° çoklu ışın (ileri/geri/sol/sağ) uçurum, boşluk ve lav algılama ile hiçbir haritada
+ *   aptalca uçuruma veya lava yürüyüp düşmez!
+ * - Harita sınıfına göre savaş tarzını anlık değiştirir:
+ *     * bridge_bait_trap       -> Tuzakçı köprüde güvenli mesafeden yemler, koordinat duyarlı tuzak tetikler
+ *     * colosseum_strafe_duel  -> Çift yönlü strafe, W-tap, jump-crit, altın elma & kalkan taktiği
+ *     * valley_ambush_chase    -> 3v1 pusu / kanat sarma / ganimet vadisi kovalamacası
+ *     * void_edge_knockback    -> Boşluk kenarlarından merkeze çekilen akıllı ada PvP
+ * - Sıkışma (stuck) tespiti + güvenli combat waypoint'lerine otomatik toparlanma.
  */
 
 const fs = require("fs");
@@ -25,7 +25,14 @@ const TERRAIN_FILE = path.join(ROOT_DIR, "data", "terrain_profiles.json");
 
 function parseArgs() {
   const args = process.argv.slice(2);
-  const out = { host: "127.0.0.1", port: 25565, version: "1.21.4", scenario: "bridge_trap", zone: "winter_citadel", hold: 16 };
+  const out = {
+    host: "127.0.0.1",
+    port: 25565,
+    version: "1.21.4",
+    scenario: "auto",
+    zone: "active",
+    hold: 16,
+  };
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--host") out.host = args[++i];
     else if (args[i] === "--port") out.port = Number(args[++i]);
@@ -43,7 +50,10 @@ function loadTerrainZone(zoneName) {
   if (!fs.existsSync(TERRAIN_FILE)) return null;
   try {
     const store = JSON.parse(fs.readFileSync(TERRAIN_FILE, "utf-8"));
-    return store.zones?.[zoneName] || store.zones?.[store.active_zone] || null;
+    if (zoneName && zoneName !== "active" && store.zones?.[zoneName]) {
+      return store.zones[zoneName];
+    }
+    return store.zones?.[store.active_zone] || Object.values(store.zones || {})[0] || null;
   } catch {
     return null;
   }
@@ -67,7 +77,7 @@ function spawnSmartBot(username, opts) {
       mv.canDig = false;
       mv.allow1by1towers = false;
       mv.allowParkour = true;
-      mv.maxDropDown = 2; // Yanlışlıkla uçuruma/lava atlamayı engelle!
+      mv.maxDropDown = 2;
       mv.scafoldingBlocks = [];
       bot.pathfinder.setMovements(mv);
       console.log(`EVENT:SMART_SPAWN:${username}`);
@@ -91,65 +101,114 @@ async function lookAtEnemy(bot, enemyName) {
   return e;
 }
 
-function isNearVoidOrLava(bot, lookAheadDist = 1.6) {
+/**
+ * 360° çoklu ışın tehlike kontrolü: verilen açı ofsetinde (0=ileri, PI=geri, +-PI/2=yan)
+ * boşluk/uçurum (≥4 blok), lav veya ateş olup olmadığını kontrol eder.
+ */
+function isDirectionDangerous(bot, angleOffsetRad = 0, dist = 1.6) {
   if (!bot.entity) return false;
-  const yaw = bot.entity.yaw;
-  const fx = Math.floor(bot.entity.position.x - Math.sin(yaw) * lookAheadDist);
-  const fz = Math.floor(bot.entity.position.z - Math.cos(yaw) * lookAheadDist);
+  const yaw = bot.entity.yaw + angleOffsetRad;
+  const fx = Math.floor(bot.entity.position.x - Math.sin(yaw) * dist);
+  const fz = Math.floor(bot.entity.position.z - Math.cos(yaw) * dist);
   const fy = Math.floor(bot.entity.position.y);
+
+  // Ayak ve baş hizasında ateş/lav var mı?
+  const feetBlock = bot.blockAt(new Vec3(fx, fy, fz));
+  if (feetBlock && (feetBlock.name === "lava" || feetBlock.name === "fire" || feetBlock.name === "soul_fire")) {
+    return true;
+  }
+
   let emptyDown = 0;
   for (let d = 1; d <= 5; d++) {
     const b = bot.blockAt(new Vec3(fx, fy - d, fz));
-    if (!b || b.name === "air" || b.name === "cave_air") emptyDown++;
-    else if (b.name === "lava") return true;
-    else break;
+    if (!b || b.name === "air" || b.name === "cave_air" || b.name === "void_air") {
+      emptyDown++;
+    } else if (b.name === "lava" || b.name === "fire" || b.name === "magma_block") {
+      return true;
+    } else {
+      break;
+    }
   }
   return emptyDown >= 4;
 }
 
-async function smartCombatTick(bot, enemyName, strafeDir, avoidEdges = true) {
+function pickSafestWaypoint(bot, terrain) {
+  const wps = terrain?.safe_combat_waypoints || [];
+  if (!wps.length || !bot.entity) return null;
+  // En yakın güvenli noktayı seç
+  let best = wps[0];
+  let bestDist = Infinity;
+  for (const w of wps) {
+    const d = Math.hypot(bot.entity.position.x - w.x, bot.entity.position.z - w.z);
+    if (d < bestDist) {
+      bestDist = d;
+      best = w;
+    }
+  }
+  return best;
+}
+
+async function smartCombatTick(bot, enemyName, strafeDir, avoidEdges = true, terrain = null) {
   const enemy = await lookAtEnemy(bot, enemyName);
   if (!enemy || !bot.entity) return { dist: 99 };
   const dist = bot.entity.position.distanceTo(enemy.position);
 
-  // Can düşükse (survival PvP) sıcak çubukta altın elma varsa seç
+  // Can < 12 olunca altın elma ile iyileş
   if (bot.health && bot.health < 12) {
     const gapple = bot.inventory.items().find((i) => i.name.includes("golden_apple"));
     if (gapple) {
       try {
         await bot.equip(gapple, "hand");
         bot.activateItem();
-        await sleep(350);
+        await sleep(320);
         bot.deactivateItem();
       } catch {}
     }
   }
 
-  // Kenar/uçurum tehlikesi varsa anında fren yap!
-  if (avoidEdges && isNearVoidOrLava(bot, 1.5)) {
-    bot.clearControlStates();
-    bot.setControlState("back", true);
-    await sleep(180);
-    bot.setControlState("back", false);
-    return { dist, edgeSaved: true };
+  // 360° çoklu ışın uçurum & lav koruması
+  if (avoidEdges) {
+    const fwdDanger = isDirectionDangerous(bot, 0, 1.6);
+    const backDanger = isDirectionDangerous(bot, Math.PI, 1.5);
+    const leftDanger = isDirectionDangerous(bot, Math.PI / 2, 1.4);
+    const rightDanger = isDirectionDangerous(bot, -Math.PI / 2, 1.4);
+
+    if (fwdDanger) {
+      bot.pathfinder.setGoal(null);
+      bot.clearControlStates();
+      if (!backDanger) {
+        bot.setControlState("back", true);
+        await sleep(160);
+        bot.setControlState("back", false);
+      } else {
+        const safeWp = pickSafestWaypoint(bot, terrain);
+        if (safeWp) {
+          bot.pathfinder.setGoal(new goals.GoalNear(safeWp.x, safeWp.y, safeWp.z, 2), true);
+        }
+      }
+      return { dist, edgeSaved: true };
+    }
+    // Strafe yönü uçuruma gidiyorsa yönü tersine çevir!
+    if (strafeDir < 0 && leftDanger) strafeDir = rightDanger ? 0 : 1;
+    if (strafeDir > 0 && rightDanger) strafeDir = leftDanger ? 0 : -1;
   }
 
-  if (dist > 3.9) {
-    // Pathfinder ile engelleri/sütunları aşarak akıllı takip et
+  const [minRange, maxRange] = terrain?.tactics?.preferred_range || [2.4, 3.6];
+
+  if (dist > maxRange + 0.4) {
     bot.clearControlStates();
-    bot.pathfinder.setGoal(new goals.GoalFollow(enemy, 2.4), true);
+    bot.pathfinder.setGoal(new goals.GoalFollow(enemy, minRange), true);
   } else {
     bot.pathfinder.setGoal(null);
-    // İdeal PvP menzili: Strafe + W-Tap + Jump-Crit + Gerçek vuruş!
+    const backSafe = !avoidEdges || !isDirectionDangerous(bot, Math.PI, 1.5);
     bot.setControlState("left", strafeDir < 0);
     bot.setControlState("right", strafeDir > 0);
-    bot.setControlState("forward", dist > 2.5);
-    bot.setControlState("back", dist < 1.8);
-    bot.setControlState("sprint", dist > 2.4);
+    bot.setControlState("forward", dist > minRange);
+    bot.setControlState("back", dist < 1.8 && backSafe);
+    bot.setControlState("sprint", dist > minRange);
 
-    if (dist <= 3.5) {
-      // Gerçekçi jump-crit zamanlaması
-      if (bot.entity.onGround && Math.random() < 0.45) {
+    if (dist <= maxRange) {
+      if (bot.entity.onGround && Math.random() < 0.48) {
         bot.setControlState("jump", true);
         setTimeout(() => bot.setControlState("jump", false), 140);
       }
@@ -164,45 +223,41 @@ async function smartCombatTick(bot, enemyName, strafeDir, avoidEdges = true) {
 }
 
 async function runSmartBridgeTrap(rich, trapper, terrain) {
-  // Arazi taramasından gerçek tuzak merkezini al!
-  const trap = terrain?.trap_center || { x: 0, y: -29, z: 0 };
+  const trap = terrain?.trap_center || terrain?.focus_point || { x: 0, y: -29, z: 0 };
   console.log(`EVENT:TERRAIN_LOCKED:trap=${trap.x},${trap.y},${trap.z},class=${terrain?.terrain_class || "DEFAULT"}`);
 
-  // 1. Yemleme & göz teması (Tuzakçı tuzağın güvenli arkasında durur)
   for (let i = 0; i < 4; i++) {
     await lookAtEnemy(trapper, "ZenginPvP");
     await lookAtEnemy(rich, "TuzakciPRO");
     trapper.setControlState("sneak", i % 2 === 0);
     trapper.swingArm("right");
-    await sleep(230);
+    await sleep(220);
   }
   trapper.setControlState("sneak", false);
 
-  // 2. ZenginPvP gerçek A* pathfinder + PvP strafe ile tuzakçıya saldırır!
   let trapFired = false;
   let lastPos = rich.entity.position.clone();
   let stuckTicks = 0;
 
-  for (let tick = 0; tick < 42; tick++) {
+  for (let tick = 0; tick < 44; tick++) {
     const strafe = Math.floor(tick / 5) % 2 === 0 ? 1 : -1;
-    // ZenginPvP agresif saldırır (tuzağı bilmediği için avoidEdges=false, ama duvarlara takılmaz!)
-    await smartCombatTick(rich, "TuzakciPRO", strafe, false);
+    await smartCombatTick(rich, "TuzakciPRO", strafe, false, terrain);
 
-    // Tuzakçı ise AKILLI KAÇIŞ yapar: kenardan düşmeden (avoidEdges=true) tuzağın güvenli güney tarafında kalır!
     const tPos = trapper.entity.position;
     await lookAtEnemy(trapper, "ZenginPvP");
     const distToTrap = Math.hypot(tPos.x - trap.x, tPos.z - trap.z);
-    if (distToTrap < 5.5 && !isNearVoidOrLava(trapper, 1.5)) {
+    const backSafe = !isDirectionDangerous(trapper, Math.PI, 1.6);
+    if (distToTrap < 5.5 && backSafe) {
       trapper.setControlState("back", true);
+      trapper.setControlState("sneak", false);
     } else {
       trapper.setControlState("back", false);
       trapper.setControlState("sneak", true);
     }
 
-    // Sıkışma kurtarma (ZenginPvP 1 sn kıpırdamazsa zıpla + pathfinder yenile)
     if (rich.entity.position.distanceTo(lastPos) < 0.12) {
       stuckTicks++;
-      if (stuckTicks >= 6) {
+      if (stuckTicks >= 5) {
         rich.setControlState("jump", true);
         setTimeout(() => rich.setControlState("jump", false), 180);
         stuckTicks = 0;
@@ -212,10 +267,9 @@ async function runSmartBridgeTrap(rich, trapper, terrain) {
       lastPos = rich.entity.position.clone();
     }
 
-    // KOORDİNAT DUYARLI TUZAK TETİKLEME (Arazi haritasındaki gerçek tuzak merkezine göre!)
     const rp = rich.entity.position;
     const dTrap = Math.hypot(rp.x - trap.x, rp.z - trap.z);
-    if (!trapFired && dTrap <= 2.35 && rp.y >= trap.y - 3) {
+    if (!trapFired && dTrap <= 2.4 && rp.y >= trap.y - 3) {
       trapFired = true;
       rich.pathfinder.setGoal(null);
       rich.clearControlStates();
@@ -232,56 +286,64 @@ async function runSmartBridgeTrap(rich, trapper, terrain) {
   rich.clearControlStates();
   trapper.clearControlStates();
 
-  // 3. Tuzakçı güvenli kenardan aşağı düşen ZenginPvP'ye bakarak zafer kutlar!
   for (let i = 0; i < 10; i++) {
     await lookAtEnemy(trapper, "ZenginPvP");
     trapper.setControlState("jump", i % 2 === 0);
     trapper.swingArm("right");
-    await sleep(260);
+    await sleep(250);
   }
   trapper.clearControlStates();
 }
 
-async function runSmartPvpDuel(rich, trapper) {
-  console.log("EVENT:SMART_DUEL:START");
-  for (let tick = 0; tick < 50; tick++) {
+async function runSmartPvpDuel(rich, trapper, terrain, ally = null) {
+  console.log(`EVENT:SMART_DUEL:START:style=${terrain?.tactics?.combat_style || "duel"}`);
+  for (let tick = 0; tick < 52; tick++) {
     const s1 = Math.floor(tick / 6) % 2 === 0 ? 1 : -1;
     const s2 = -s1;
-    await Promise.all([
-      smartCombatTick(rich, "TuzakciPRO", s1, true),
-      smartCombatTick(trapper, "ZenginPvP", s2, true),
-    ]);
-    await sleep(170);
+    const tasks = [
+      smartCombatTick(rich, "TuzakciPRO", s1, true, terrain),
+      smartCombatTick(trapper, "ZenginPvP", s2, true, terrain),
+    ];
+    if (ally) {
+      tasks.push(smartCombatTick(ally, "ZenginPvP", s1, true, terrain));
+    }
+    await Promise.all(tasks);
+    await sleep(165);
   }
-  rich.pathfinder.setGoal(null);
-  trapper.pathfinder.setGoal(null);
-  rich.clearControlStates();
-  trapper.clearControlStates();
+  for (const b of [rich, trapper, ally].filter(Boolean)) {
+    b.pathfinder.setGoal(null);
+    b.clearControlStates();
+  }
   console.log("EVENT:TRAP_TRIGGER:duel_end");
 }
 
 async function main() {
   const opts = parseArgs();
   const terrain = loadTerrainZone(opts.zone);
+  const scenario =
+    opts.scenario === "auto"
+      ? terrain?.tactics?.recommended_scenario || "bridge_trap"
+      : opts.scenario;
   const bots = [];
 
   try {
     const rich = await spawnSmartBot("ZenginPvP", opts);
     bots.push(rich);
-    await sleep(450);
+    await sleep(420);
     const trapper = await spawnSmartBot("TuzakciPRO", opts);
     bots.push(trapper);
 
-    if (opts.scenario === "ambush_3v1") {
-      await sleep(400);
-      const ally = await spawnSmartBot("DestekPvP", opts);
+    let ally = null;
+    if (scenario === "ambush_3v1") {
+      await sleep(380);
+      ally = await spawnSmartBot("DestekPvP", opts);
       bots.push(ally);
     }
 
-    await sleep(1400);
+    await sleep(1200);
 
-    if (opts.scenario === "pvp_duel") {
-      await runSmartPvpDuel(rich, trapper);
+    if (scenario === "pvp_duel" || scenario === "ambush_3v1") {
+      await runSmartPvpDuel(rich, trapper, terrain, ally);
     } else {
       await runSmartBridgeTrap(rich, trapper, terrain);
     }

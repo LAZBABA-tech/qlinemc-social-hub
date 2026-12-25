@@ -130,6 +130,33 @@ def test_qlinecam_jar():
     return f"QLineCam.jar hazır ({jar.stat().st_size} bytes)"
 
 
+def test_map_adapter_v2():
+    with urllib.request.urlopen("http://127.0.0.1:3845/api/map-adapter/summary", timeout=8) as r:
+        if r.status != 200:
+            raise AssertionError(f"/api/map-adapter/summary HTTP {r.status}")
+        data = json.loads(r.read().decode("utf-8"))
+    zones = data.get("zones") or {}
+    if not zones:
+        raise AssertionError("Adapte edilmiş harita profili bulunamadı")
+    sample = next(iter(zones.values()))
+    rows = (sample.get("radar") or {}).get("rows") or []
+    if len(rows) < 20:
+        raise AssertionError("2D radar verisi eksik")
+    return f"{len(zones)} bölge adapte edildi (aktif: {data.get('active_zone')}, radar {len(rows)}x{len(rows)})"
+
+
+def test_one_click_and_autopilot():
+    for fname in ("QLineMC-TekTik-Kurulum.bat", "QLineMC-Baslat.bat", "install.ps1"):
+        p = ROOT / fname
+        if not p.exists():
+            raise FileNotFoundError(f"{fname} bulunamadı")
+    with urllib.request.urlopen("http://127.0.0.1:3845/api/autopilot", timeout=6) as r:
+        if r.status != 200:
+            raise AssertionError(f"/api/autopilot HTTP {r.status}")
+        ap = json.loads(r.read().decode("utf-8"))
+    return f"Tek-tık kurulum (.bat/.ps1) + 7/24 Otopilot API OK (saatler: {ap.get('scheduleHours')})"
+
+
 def main():
     check("1. Python Video/AI Paketleri", test_python_packages)
     check("2. QLineSoft v1.0 GLSL Shader Paketi", test_shader_package)
@@ -139,6 +166,8 @@ def main():
     check("6. Canlı Gemini Senaryo + IG Filtre", test_script_generator_live)
     check("7. Yönetim Paneli & Yaşam Alanı API", test_dashboard_live_endpoints)
     check("8. QLineCam 20-TPS Paper Eklentisi", test_qlinecam_jar)
+    check("9. Evrensel Harita Adaptasyonu (MapAdapter v2)", test_map_adapter_v2)
+    check("10. Tek-Tık Kurulum & 7/24 Otopilot", test_one_click_and_autopilot)
 
     passed = sum(1 for r in RESULTS if r["status"] == "PASS")
     failed = sum(1 for r in RESULTS if r["status"] == "FAIL")

@@ -742,6 +742,49 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, JSON.parse(fs.readFileSync(tp, "utf-8")));
     }
 
+    if (pathname === "/api/map-adapter/summary" && req.method === "GET") {
+      const result = await runPython("map_adapter.py", ["--action", "summary"], CAMERA_DIR);
+      return sendJson(res, 200, result);
+    }
+
+    if (pathname === "/api/map-adapter/scan" && req.method === "POST") {
+      const body = await readBody(req);
+      const cfg = readCamConfig();
+      const host = String(body.host || cfg.host || "127.0.0.1").trim();
+      const port = String(Number(body.port || 25565));
+      const zone = String(body.zone || "custom_map").trim().replace(/[^a-zA-Z0-9_-]/g, "_");
+      const radius = String(Math.max(12, Math.min(34, Number(body.radius || 24))));
+      const result = await runPython(
+        "map_adapter.py",
+        ["--action", "scan", "--host", host, "--port", port, "--zone", zone, "--radius", radius],
+        CAMERA_DIR
+      );
+      return sendJson(res, 200, result);
+    }
+
+    if (pathname === "/api/map-adapter/scan-all-studio" && req.method === "POST") {
+      const cfg = readCamConfig();
+      const host = String(cfg.host || "127.0.0.1").trim();
+      const result = await runPython(
+        "map_adapter.py",
+        ["--action", "scan-all-studio", "--host", host, "--port", "25565"],
+        CAMERA_DIR
+      );
+      return sendJson(res, 200, result);
+    }
+
+    if (pathname === "/api/map-adapter/set-active" && req.method === "POST") {
+      const body = await readBody(req);
+      const tp = path.join(ROOT_DIR, "data", "terrain_profiles.json");
+      if (!fs.existsSync(tp)) return sendJson(res, 404, { error: "Henüz harita profili yok." });
+      const store = JSON.parse(fs.readFileSync(tp, "utf-8"));
+      const zone = String(body.zone || "");
+      if (!store.zones?.[zone]) return sendJson(res, 404, { error: "Bölge bulunamadı." });
+      store.active_zone = zone;
+      fs.writeFileSync(tp, JSON.stringify(store, null, 2), "utf-8");
+      return sendJson(res, 200, { ok: true, active_zone: zone });
+    }
+
     if (pathname === "/api/eye/scan-terrain" && req.method === "POST") {
       const body = await readBody(req);
       const cfg = readCamConfig();

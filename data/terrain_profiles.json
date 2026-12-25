@@ -1,21 +1,22 @@
 {
-  "updated_at": "2026-12-25T21:28:10.439Z",
+  "updated_at": "2026-12-25T21:54:15.292Z",
   "zones": {
     "winter_citadel": {
+      "version": "2.0",
       "zone_name": "winter_citadel",
+      "server": "127.0.0.1:25565",
       "terrain_class": "TRAPPVP_BRIDGE_CANYON",
-      "scanned_at": "2026-12-25T21:28:10.437Z",
+      "scanned_at": "2026-12-25T21:54:05.269Z",
       "origin": {
-        "x": 8,
+        "x": 0,
         "y": -29,
-        "z": -15
+        "z": 0
       },
-      "radius": 26,
+      "radius": 24,
       "focus_point": {
         "x": 0,
-        "y": -29.4,
-        "z": -0.4,
-        "blocks": 15
+        "y": -27.2,
+        "z": -0.4
       },
       "trap_center": {
         "x": 0,
@@ -23,83 +24,797 @@
         "z": -0.4,
         "blocks": 15
       },
+      "height_profile": {
+        "min_ground_y": -59,
+        "median_ground_y": -30,
+        "max_ground_y": -8,
+        "y_spread": 51
+      },
+      "tactics": {
+        "combat_style": "bridge_bait_trap",
+        "recommended_scenario": "bridge_trap",
+        "recommended_cam_path": "trappvp",
+        "avoid_edges_attacker": false,
+        "avoid_edges_defender": true,
+        "preferred_range": [
+          2.2,
+          3.6
+        ],
+        "summary_tr": "Dar köprü & gizli tuzak haritası: Tuzakçı kenar kilidiyle yemler, saldırgan köprü ekseninde baskı kurar."
+      },
       "stats": {
         "trap_blocks": 15,
-        "bridge_tiles": 893,
+        "bridge_tiles": 1568,
         "lava_hazards": 290,
+        "void_columns": 0,
         "loot_chests": 0,
-        "safe_tiles": 75,
-        "clear_camera_angles": 7
+        "safe_tiles": 92,
+        "clear_camera_angles": 12
       },
       "actor_spawns": [
+        {
+          "x": -2,
+          "y": -29,
+          "z": -11
+        },
+        {
+          "x": 2,
+          "y": -29,
+          "z": 11
+        }
+      ],
+      "safe_combat_waypoints": [
+        {
+          "x": -2,
+          "y": -29,
+          "z": -13
+        },
         {
           "x": 3,
           "y": -28,
           "z": -12
         },
         {
-          "x": 2,
+          "x": -3,
+          "y": -24,
+          "z": -9
+        },
+        {
+          "x": 1,
+          "y": -29,
+          "z": -8
+        },
+        {
+          "x": 3,
+          "y": -28,
+          "z": -1
+        },
+        {
+          "x": 20,
+          "y": -29,
+          "z": 5
+        },
+        {
+          "x": 0,
           "y": -29,
           "z": 9
+        },
+        {
+          "x": 0,
+          "y": -29,
+          "z": 11
         }
       ],
       "loot_chests": [],
       "camera_points": [
         {
-          "x": 10,
-          "y": -24,
+          "x": 9,
+          "y": -23,
           "z": 0,
+          "yaw": 92.5,
+          "pitch": 25,
           "angle_deg": 0,
+          "radius": 9,
           "clear_los": true
         },
         {
-          "x": 7,
-          "y": -24,
+          "x": 8,
+          "y": -23,
+          "z": 4,
+          "yaw": 118.8,
+          "pitch": 24.7,
+          "angle_deg": 30,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": 5,
+          "y": -23,
           "z": 7,
-          "angle_deg": 45,
+          "yaw": 146,
+          "pitch": 25.2,
+          "angle_deg": 60,
+          "radius": 9,
           "clear_los": true
         },
         {
           "x": 0,
-          "y": -24,
-          "z": 10,
+          "y": -23,
+          "z": 9,
+          "yaw": 180,
+          "pitch": 24.1,
           "angle_deg": 90,
+          "radius": 9,
           "clear_los": true
         },
         {
-          "x": -7,
-          "y": -24,
+          "x": -4,
+          "y": -23,
           "z": 7,
-          "angle_deg": 135,
+          "yaw": 208.4,
+          "pitch": 26.5,
+          "angle_deg": 120,
+          "radius": 9,
           "clear_los": true
         },
         {
-          "x": -7,
-          "y": -24,
-          "z": -7,
-          "angle_deg": 225,
+          "x": -8,
+          "y": -23,
+          "z": 4,
+          "yaw": 241.2,
+          "pitch": 24.7,
+          "angle_deg": 150,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": -9,
+          "y": -23,
+          "z": 0,
+          "yaw": 267.5,
+          "pitch": 25,
+          "angle_deg": 180,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": -8,
+          "y": -23,
+          "z": -5,
+          "yaw": 299.9,
+          "pitch": 24.5,
+          "angle_deg": 210,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": -5,
+          "y": -23,
+          "z": -8,
+          "yaw": 326.7,
+          "pitch": 24.8,
+          "angle_deg": 240,
+          "radius": 9,
           "clear_los": true
         },
         {
           "x": 0,
-          "y": -24,
-          "z": -10,
+          "y": -23,
+          "z": -9,
+          "yaw": 0,
+          "pitch": 26,
           "angle_deg": 270,
+          "radius": 9,
           "clear_los": true
         },
         {
-          "x": 7,
-          "y": -24,
-          "z": -7,
-          "angle_deg": 315,
+          "x": 5,
+          "y": -23,
+          "z": -8,
+          "yaw": 33.3,
+          "pitch": 24.8,
+          "angle_deg": 300,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": 8,
+          "y": -23,
+          "z": -5,
+          "yaw": 60.1,
+          "pitch": 24.5,
+          "angle_deg": 330,
+          "radius": 9,
           "clear_los": true
         }
       ],
+      "radar": {
+        "size": 27,
+        "step": 2,
+        "rows": [
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV",
+          "VBBBBBBBBBBBBBBBBBBBBBBBBBV",
+          "VBBBBBBBBBBBBBBBBBBBBBBBBBV",
+          "VBBWWBBWWBBBBBBBBBBWWBWWWBV",
+          "VBBWWWBWWBBBBBBBBBBWWBWWWBV",
+          "VBBBWWBBBBBBBBBBBBBBBBWBBBV",
+          "VBBBBBBBBBBBBBBBBBBBBBBBBBV",
+          "VBBBBBBBBBBBBSSBBBBBBBBBBBV",
+          "VBBBBBBLLLLLBSSLLLLLLBBBBBV",
+          "VBBBBBBLLLLLSKSLLLLLLBBBBBV",
+          "VBBBBBBLLLVVBBBBVVLLLBBBBBV",
+          "VBBBBBBLLLVVBBBBVKLLLBBBBBV",
+          "VBBBBBBLLLVVTTTBVVLLLBBBBBV",
+          "VBBBBBBLLLVVTWTSVVLLLBBBBBV",
+          "VBBBBBBLLLVVTBTSVVLLLBBBBBV",
+          "VBBBBBBLLLVVBBBBVKLLLBBBBBV",
+          "VBBBBBBLLLVVBBBBVVLLLBBBBBV",
+          "VBBBBBBLLLVKBBBBKVLLLBBBBBV",
+          "VBBBBBBLLLLLBKSLLLLLLBBBBBV",
+          "VBBBBBBLLLLLBSSLLLLLLBBBBBV",
+          "VBBBBBBBBBBBBBBBBBBBBBBBBBV",
+          "VBBBBBBBBBBBBBBBBBBBBBBBBBV",
+          "VBBWWWBWWBBBBBBBBBBWWBWWWBV",
+          "VBBWWBBWWBBBBBBBBBBWWBWWWBV",
+          "VBBWWBBBBBBBBBBBBBBBBBWWWBV",
+          "VBBBBBBBBBBBBBBBBBBBBBBBBBV",
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV"
+        ],
+        "legend": {
+          "S": "Güvenli Zemin",
+          "B": "Köprü / Geçit",
+          "T": "Tuzak / Redstone",
+          "L": "Lav / Tehlike",
+          "C": "Ganimet Sandığı",
+          "K": "Açık Kamera Noktası",
+          "W": "Duvar / Yapı",
+          "V": "Boşluk / Uçurum"
+        }
+      },
       "avoid_lava_bbox": {
         "minY": -58,
         "maxY": -58,
         "count": 290
       }
+    },
+    "gladiator_colosseum": {
+      "version": "2.0",
+      "zone_name": "gladiator_colosseum",
+      "server": "127.0.0.1:25565",
+      "terrain_class": "GLADIATOR_PVP_COLOSSEUM",
+      "scanned_at": "2026-12-25T21:54:10.267Z",
+      "origin": {
+        "x": 60,
+        "y": -45,
+        "z": 0
+      },
+      "radius": 24,
+      "focus_point": {
+        "x": 60,
+        "y": -59,
+        "z": 0
+      },
+      "trap_center": null,
+      "height_profile": {
+        "min_ground_y": -61,
+        "median_ground_y": -61,
+        "max_ground_y": -38,
+        "y_spread": 23
+      },
+      "tactics": {
+        "combat_style": "colosseum_strafe_duel",
+        "recommended_scenario": "pvp_duel",
+        "recommended_cam_path": "duel",
+        "avoid_edges_attacker": true,
+        "avoid_edges_defender": true,
+        "preferred_range": [
+          2.4,
+          3.5
+        ],
+        "summary_tr": "Geniş düello arenası: Çift yönlü dairesel strafe, W-tap ve jump-crit komboları optimize edildi."
+      },
+      "stats": {
+        "trap_blocks": 0,
+        "bridge_tiles": 803,
+        "lava_hazards": 4,
+        "void_columns": 0,
+        "loot_chests": 0,
+        "safe_tiles": 250,
+        "clear_camera_angles": 12
+      },
+      "actor_spawns": [
+        {
+          "x": 46,
+          "y": -43,
+          "z": -15
+        },
+        {
+          "x": 75,
+          "y": -43,
+          "z": 15
+        }
+      ],
+      "safe_combat_waypoints": [
+        {
+          "x": 44,
+          "y": -42,
+          "z": -16
+        },
+        {
+          "x": 75,
+          "y": -42,
+          "z": -16
+        },
+        {
+          "x": 73,
+          "y": -43,
+          "z": -15
+        },
+        {
+          "x": 76,
+          "y": -42,
+          "z": -8
+        },
+        {
+          "x": 45,
+          "y": -43,
+          "z": 0
+        },
+        {
+          "x": 76,
+          "y": -42,
+          "z": 7
+        },
+        {
+          "x": 46,
+          "y": -43,
+          "z": 15
+        },
+        {
+          "x": 44,
+          "y": -42,
+          "z": 16
+        }
+      ],
+      "loot_chests": [],
+      "camera_points": [
+        {
+          "x": 69,
+          "y": -55,
+          "z": 0,
+          "yaw": 90,
+          "pitch": 24,
+          "angle_deg": 0,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": 68,
+          "y": -55,
+          "z": 4,
+          "yaw": 116.6,
+          "pitch": 24.1,
+          "angle_deg": 30,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": 65,
+          "y": -55,
+          "z": 8,
+          "yaw": 148,
+          "pitch": 23,
+          "angle_deg": 60,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": 60,
+          "y": -55,
+          "z": 9,
+          "yaw": 180,
+          "pitch": 24,
+          "angle_deg": 90,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": 56,
+          "y": -55,
+          "z": 8,
+          "yaw": 206.6,
+          "pitch": 24.1,
+          "angle_deg": 120,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": 52,
+          "y": -55,
+          "z": 4,
+          "yaw": 243.4,
+          "pitch": 24.1,
+          "angle_deg": 150,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": 51,
+          "y": -55,
+          "z": 0,
+          "yaw": 270,
+          "pitch": 24,
+          "angle_deg": 180,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": 52,
+          "y": -55,
+          "z": -5,
+          "yaw": 302,
+          "pitch": 23,
+          "angle_deg": 210,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": 56,
+          "y": -55,
+          "z": -8,
+          "yaw": 333.4,
+          "pitch": 24.1,
+          "angle_deg": 240,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": 60,
+          "y": -55,
+          "z": -9,
+          "yaw": 0,
+          "pitch": 24,
+          "angle_deg": 270,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": 65,
+          "y": -55,
+          "z": -8,
+          "yaw": 32,
+          "pitch": 23,
+          "angle_deg": 300,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": 68,
+          "y": -55,
+          "z": -5,
+          "yaw": 58,
+          "pitch": 23,
+          "angle_deg": 330,
+          "radius": 9,
+          "clear_los": true
+        }
+      ],
+      "radar": {
+        "size": 27,
+        "step": 2,
+        "rows": [
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV",
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV",
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV",
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV",
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV",
+          "VVVVVSSSSSSSSSSSSSSSSSVVVVV",
+          "VVVVVSBBBBBBBBBBBBBBBSVVVVV",
+          "VVVVVSBBBBBBBBBBBBBBBSVVVVV",
+          "VVVVVSBBLBBBBBBBBBBLBSVVVVV",
+          "VVVVVSBBBBBBBBBBBBBBBSVVVVV",
+          "VVVVVSBBBBBBBBBBBBBBBSVVVVV",
+          "VVVVVSBBBBBBBBBBBBBBBSVVVVV",
+          "VVVVVSBBBBBBBBBBBBBBBSVVVVV",
+          "VVVVVSBBBBBBBBBBBBBBBSVVVVV",
+          "VVVVVSBBBBBBBBBBBBBBBSVVVVV",
+          "VVVVVSBBBBBBBBBBBBBBBSVVVVV",
+          "VVVVVSBBBBBBBBBBBBBBBSVVVVV",
+          "VVVVVSBBBBBBBBBBBBBBBSVVVVV",
+          "VVVVVSBBBBBBBBBBBBBBBSVVVVV",
+          "VVVVVSBBLBBBBBBBBBBLBSVVVVV",
+          "VVVVVSBBBBBBBBBBBBBBBSVVVVV",
+          "VVVVVSSSSSSSSSSSSSSSSSVVVVV",
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV",
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV",
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV",
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV",
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV"
+        ],
+        "legend": {
+          "S": "Güvenli Zemin",
+          "B": "Köprü / Geçit",
+          "T": "Tuzak / Redstone",
+          "L": "Lav / Tehlike",
+          "C": "Ganimet Sandığı",
+          "K": "Açık Kamera Noktası",
+          "W": "Duvar / Yapı",
+          "V": "Boşluk / Uçurum"
+        }
+      },
+      "avoid_lava_bbox": {
+        "minY": -36,
+        "maxY": -36,
+        "count": 4
+      }
+    },
+    "rich_poor_valley": {
+      "version": "2.0",
+      "zone_name": "rich_poor_valley",
+      "server": "127.0.0.1:25565",
+      "terrain_class": "TRAPPVP_BRIDGE_CANYON",
+      "scanned_at": "2026-12-25T21:54:15.289Z",
+      "origin": {
+        "x": -60,
+        "y": -45,
+        "z": 0
+      },
+      "radius": 24,
+      "focus_point": {
+        "x": -60,
+        "y": -42.8,
+        "z": 0
+      },
+      "trap_center": {
+        "x": -60,
+        "y": -45,
+        "z": 0,
+        "blocks": 3
+      },
+      "height_profile": {
+        "min_ground_y": -61,
+        "median_ground_y": -50,
+        "max_ground_y": -37,
+        "y_spread": 24
+      },
+      "tactics": {
+        "combat_style": "bridge_bait_trap",
+        "recommended_scenario": "bridge_trap",
+        "recommended_cam_path": "trappvp",
+        "avoid_edges_attacker": false,
+        "avoid_edges_defender": true,
+        "preferred_range": [
+          2.2,
+          3.6
+        ],
+        "summary_tr": "Dar köprü & gizli tuzak haritası: Tuzakçı kenar kilidiyle yemler, saldırgan köprü ekseninde baskı kurar."
+      },
+      "stats": {
+        "trap_blocks": 3,
+        "bridge_tiles": 54,
+        "lava_hazards": 0,
+        "void_columns": 0,
+        "loot_chests": 1,
+        "safe_tiles": 835,
+        "clear_camera_angles": 11
+      },
+      "actor_spawns": [
+        {
+          "x": -73,
+          "y": -45,
+          "z": -12
+        },
+        {
+          "x": -61,
+          "y": -45,
+          "z": 15
+        }
+      ],
+      "safe_combat_waypoints": [
+        {
+          "x": -76,
+          "y": -45,
+          "z": -18
+        },
+        {
+          "x": -69,
+          "y": -45,
+          "z": -13
+        },
+        {
+          "x": -44,
+          "y": -45,
+          "z": -7
+        },
+        {
+          "x": -63,
+          "y": -44,
+          "z": 0
+        },
+        {
+          "x": -66,
+          "y": -45,
+          "z": 6
+        },
+        {
+          "x": -61,
+          "y": -40,
+          "z": 9
+        },
+        {
+          "x": -56,
+          "y": -40,
+          "z": 12
+        },
+        {
+          "x": -51,
+          "y": -45,
+          "z": 15
+        }
+      ],
+      "loot_chests": [
+        {
+          "x": -58,
+          "y": -45,
+          "z": 6
+        }
+      ],
+      "camera_points": [
+        {
+          "x": -51,
+          "y": -39,
+          "z": 0,
+          "yaw": 90,
+          "pitch": 22.9,
+          "angle_deg": 0,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": -52,
+          "y": -39,
+          "z": 4,
+          "yaw": 116.6,
+          "pitch": 23,
+          "angle_deg": 30,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": -55,
+          "y": -39,
+          "z": 8,
+          "yaw": 148,
+          "pitch": 21.9,
+          "angle_deg": 60,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": -60,
+          "y": -39,
+          "z": 9,
+          "yaw": 180,
+          "pitch": 22.9,
+          "angle_deg": 90,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": -64,
+          "y": -39,
+          "z": 8,
+          "yaw": 206.6,
+          "pitch": 23,
+          "angle_deg": 120,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": -68,
+          "y": -39,
+          "z": 4,
+          "yaw": 243.4,
+          "pitch": 23,
+          "angle_deg": 150,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": -69,
+          "y": -39,
+          "z": 0,
+          "yaw": 270,
+          "pitch": 22.9,
+          "angle_deg": 180,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": -68,
+          "y": -39,
+          "z": -5,
+          "yaw": 302,
+          "pitch": 21.9,
+          "angle_deg": 210,
+          "radius": 9,
+          "clear_los": true
+        },
+        {
+          "x": -63,
+          "y": -41,
+          "z": -6,
+          "yaw": 333.4,
+          "pitch": 15,
+          "angle_deg": 240,
+          "radius": 7,
+          "clear_los": true
+        },
+        {
+          "x": -56,
+          "y": -41,
+          "z": -6,
+          "yaw": 33.7,
+          "pitch": 14,
+          "angle_deg": 300,
+          "radius": 7,
+          "clear_los": true
+        },
+        {
+          "x": -52,
+          "y": -39,
+          "z": -5,
+          "yaw": 58,
+          "pitch": 21.9,
+          "angle_deg": 330,
+          "radius": 9,
+          "clear_los": true
+        }
+      ],
+      "radar": {
+        "size": 27,
+        "step": 2,
+        "rows": [
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV",
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV",
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV",
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV",
+          "VVVVVSSSSSSSSSSSSSSSSSVVVVV",
+          "VVVVVSSSSBBBBBBBBBSSSSVVVVV",
+          "VVVVVSSSSBWWWWWWWBSSSSVVVVV",
+          "VVVVVSSSSBWWWWWWWBSSSSVVVVV",
+          "VVVVVSSSSBWWWWWWWBSSSSWVVVV",
+          "VVVVWSSSSBWWWWWWWBSSSSWWVVV",
+          "VVVWWSSSSBBBBBBBBBSSSSWWWVV",
+          "VVWWWSSSSKSSSSSSSKSSSSWWWWV",
+          "VWWWWWWWWWWWSSSSWWWWWWWWWWV",
+          "VWWWWWWWWKWWSTTSWWKWWWWWWWV",
+          "VWWWWWWWWWWWSSSSWWWWWWWWWWV",
+          "VWWWWSSSSKSSSSSSSKSSSSWWWWV",
+          "VVWWWSSSSSSSSSCSSSSSSSWWWVV",
+          "VVVWWSSSSSSKSSSSKSSSSSWWVVV",
+          "VVVVWSSSSSSSSKSSSSSSSSWVVVV",
+          "VVVVVSSSSSSSSSSSSSSSSSVVVVV",
+          "VVVVVSSSSSSSSSSSSSSSSSVVVVV",
+          "VVVVVSSSSSSSSSSSSSSSSSVVVVV",
+          "VVVVVSSSSSSSSSSSSSSSSSVVVVV",
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV",
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV",
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV",
+          "VVVVVVVVVVVVVVVVVVVVVVVVVVV"
+        ],
+        "legend": {
+          "S": "Güvenli Zemin",
+          "B": "Köprü / Geçit",
+          "T": "Tuzak / Redstone",
+          "L": "Lav / Tehlike",
+          "C": "Ganimet Sandığı",
+          "K": "Açık Kamera Noktası",
+          "W": "Duvar / Yapı",
+          "V": "Boşluk / Uçurum"
+        }
+      },
+      "avoid_lava_bbox": null
     }
   },
   "active_zone": "winter_citadel"

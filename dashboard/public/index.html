@@ -67,6 +67,15 @@
           <p id="pageSubtitle">QLineMC için TikTok, Instagram Reels ve YouTube Shorts 15 kanallı AI içerik komuta merkezi</p>
         </div>
         <div class="topbar-actions">
+          <div class="theme-pills" title="Soft Tema Seçimi">
+            <button class="theme-dot active" data-set-theme="aurora" title="Emerald Aurora"></button>
+            <button class="theme-dot" data-set-theme="midnight" title="Midnight Sky"></button>
+            <button class="theme-dot" data-set-theme="gold" title="Obsidian Gold"></button>
+          </div>
+          <button class="kbd-pill" id="btnOpenCmdk" title="Hızlı Komut Paleti">
+            <span>⌘ Hızlı Komut</span>
+            <kbd>Ctrl+K</kbd>
+          </button>
           <button class="btn btn-ghost" id="btnRefresh">↻ Yenile</button>
           <button class="btn btn-primary" id="btnQuickStudio">+ Yeni AI Video Üret</button>
         </div>
@@ -177,7 +186,52 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h3>3. 7/24 Otopilot & Bildirim Merkezi (12:00 • 17:00 • 21:00 TR)</h3>
+              <h3>3. Evrensel Harita Adaptasyon Radarı (MapAdapter v2.0)</h3>
+              <p class="muted">Herhangi bir Minecraft haritasını (yerel stüdyo veya <strong>play.qlinemc.net</strong>) 3D tarar; tuzakları, uçurumları, lavları, güvenli PvP noktalarını ve açık kamera açılarını çıkarıp botları haritaya adapte eder.</p>
+            </div>
+            <span class="badge badge-emerald" id="mapClassBadge">TARAMA HAZIR</span>
+          </div>
+          <div class="radar-layout">
+            <div class="radar-frame">
+              <canvas id="mapRadarCanvas" width="312" height="312"></canvas>
+              <div class="radar-legend">
+                <span><i class="r-dot" style="background:#10d98a"></i>Güvenli</span>
+                <span><i class="r-dot" style="background:#38bdf8"></i>Köprü</span>
+                <span><i class="r-dot" style="background:#facc15"></i>Tuzak</span>
+                <span><i class="r-dot" style="background:#f43f5e"></i>Lav/Tehlike</span>
+                <span><i class="r-dot" style="background:#c084fc"></i>Kamera LOS</span>
+                <span><i class="r-dot" style="background:#fb923c"></i>Sandık</span>
+              </div>
+            </div>
+            <div>
+              <div class="form-grid">
+                <div class="field">
+                  <label>Adapte Edilmiş Harita Bölgesi</label>
+                  <select id="mapZoneSelect" class="select"></select>
+                </div>
+                <div class="field">
+                  <label>Yeni Sunucu / Harita Tara (IP:Port)</label>
+                  <div style="display:flex;gap:8px">
+                    <input id="mapScanHost" class="input" value="127.0.0.1" placeholder="play.qlinemc.net" />
+                    <input id="mapScanZone" class="input" value="custom_arena" placeholder="bölge_adı" style="max-width:130px" />
+                  </div>
+                </div>
+                <div class="field col-2 studio-actions-row">
+                  <button class="btn btn-primary btn-sm" id="btnScanCustomMap">🗺️ Bu Haritaya Adapte Ol</button>
+                  <button class="btn btn-gold btn-sm" id="btnScanAllStudio">🌐 3 Stüdyo Haritasını Tara</button>
+                  <button class="btn btn-ghost btn-sm" id="btnCopyCamPlan">🎥 Kamera Planını Kopyala</button>
+                </div>
+              </div>
+              <div class="adapt-metrics" id="mapAdaptMetrics"></div>
+              <div class="status-bar" id="mapAdaptSummary">Harita profili yükleniyor...</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>4. 7/24 Otopilot & Bildirim Merkezi (12:00 • 17:00 • 21:00 TR)</h3>
               <p class="muted">Belirlenen saatlerde ortamı dengeler, bağımsız launcher + akıllı botlarla video çeker, Discord Webhook ve panele anında bildirim gönderir.</p>
             </div>
             <span class="badge badge-emerald" id="apBadge">OTOPİLOT AKTİF</span>
@@ -209,14 +263,14 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h3>4. GPU'suz Windows Server VDS Tek-Tık Kurulum Paketi</h3>
-              <p class="muted">Yeni aldığın ekran kartsız Windows Server VDS'e <code>qlinemc-social-hub</code> klasörünü attıktan sonra Yönetici PowerShell'de tek şu komutu çalıştır:</p>
+              <h3>5. Tek Tıkla Kurulum & Başlatma Paketi (PC + GPU'suz VDS)</h3>
+              <p class="muted">Hem kendi bilgisayarında hem de sıfır GPU'suz Windows Server VDS'te tek çift tıklama veya tek komutla her şeyi kurup paneli açar:</p>
             </div>
-            <button class="btn btn-primary btn-sm" id="btnCopyVdsCmd">📋 VDS Komutunu Kopyala</button>
+            <button class="btn btn-primary btn-sm" id="btnCopyVdsCmd">📋 Kurulum Komutunu Kopyala</button>
           </div>
-          <div class="bio-box" id="vdsCmdBox">powershell -ExecutionPolicy Bypass -File ".\vds-habitat\setup-vds-windows-server.ps1"</div>
+          <div class="bio-box" id="vdsCmdBox">QLineMC-TekTik-Kurulum.bat   (veya PowerShell: powershell -ExecutionPolicy Bypass -File ".\install.ps1")</div>
           <div class="muted" style="margin-top:10px;line-height:1.6">
-            Bu script otomatik olarak: <strong>Java 21 + Node 24 + Python 3.12 + FFmpeg + Mesa3D Software OpenGL 4.5 (opengl32.dll) + QLineSoft v1.0 Shader + Mineflayer Aktör Botları + 7/24 Windows Başlangıç Servisi (Port 3845)</strong> kurar.
+            Otomatik olarak donanımı algılar (Yerel GPU / Ekran Kartsız VDS): <strong>Java 21 + Node 24 + Python 3.12 + FFmpeg + (VDS ise) Mesa3D Software OpenGL 4.5 + Bağımsız QLineBotLauncher v2.0 + Shaderlar + PaperMC 1.21.4 + QLineCam + 7/24 Otopilot + Masaüstü Kısayolu</strong> kurar ve paneli tarayıcıda açar.
           </div>
         </div>
       </section>
@@ -697,6 +751,47 @@
         <div class="spacer"></div>
         <button class="btn btn-ghost" id="btnCancelModal">İptal</button>
         <button class="btn btn-primary" id="btnSaveChannel">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hızlı Komut Paleti (Ctrl+K) -->
+  <div class="modal-backdrop hidden" id="cmdkModal">
+    <div class="cmdk-box">
+      <input id="cmdkInput" class="cmdk-input" placeholder="Komut veya sekme ara... (Örn: radar, shader, otopilot, video, 15 kanal)" />
+      <div class="cmdk-list" id="cmdkList"></div>
+    </div>
+  </div>
+
+  <!-- Soft 9:16 Video Önizleme Lightbox Modalı -->
+  <div class="modal-backdrop hidden" id="videoLightboxModal">
+    <div class="modal" style="width:min(760px,100%)">
+      <div class="modal-head">
+        <div>
+          <h3 id="vlTitle">9:16 Video Önizleme</h3>
+          <p class="muted" id="vlMeta" style="margin:2px 0 0"></p>
+        </div>
+        <button class="icon-close" id="closeVideoLightbox">✕</button>
+      </div>
+      <div class="video-modal-grid">
+        <div class="phone-frame">
+          <video id="vlVideo" controls playsinline></video>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div>
+            <label style="font-size:12px;color:var(--muted);font-weight:600;display:block;margin-bottom:5px">TikTok / Shorts Açıklaması (IP Dahil)</label>
+            <div class="bio-box" id="vlTiktokCap"></div>
+            <button class="btn btn-ghost btn-sm" id="btnVlCopyTt" style="margin-top:6px">📋 TikTok Metnini Kopyala</button>
+          </div>
+          <div>
+            <label style="font-size:12px;color:var(--muted);font-weight:600;display:block;margin-bottom:5px">Instagram Reels Açıklaması (%100 Linksiz Ban Korumalı)</label>
+            <div class="bio-box" id="vlInstaCap"></div>
+            <button class="btn btn-primary btn-sm" id="btnVlCopyIg" style="margin-top:6px">📋 Linksiz IG Metnini Kopyala</button>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:auto">
+            <a class="btn btn-gold btn-sm full-w" id="vlDownload" href="#" download>⬇ MP4 İndir</a>
+          </div>
+        </div>
       </div>
     </div>
   </div>

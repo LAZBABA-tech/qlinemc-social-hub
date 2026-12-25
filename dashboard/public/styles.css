@@ -558,3 +558,238 @@ h1, h2, h3, h4 {
   .sidebar { position: static; height: auto; }
   .studio-layout { grid-template-columns: 1fr; }
 }
+
+/* =========================================================
+   SOFT-FLOW STUDIO UX v2.0 — Themes, Radar, Lightbox, Ctrl+K
+   ========================================================= */
+html[data-theme="midnight"] {
+  --bg: #070913;
+  --bg-elev: #0e1324;
+  --bg-card: #12182d;
+  --bg-card-2: #171f38;
+  --emerald: #38bdf8;
+  --border: rgba(56, 189, 248, 0.18);
+  --border-strong: rgba(56, 189, 248, 0.42);
+}
+
+html[data-theme="gold"] {
+  --bg: #0c0a07;
+  --bg-elev: #17130d;
+  --bg-card: #1d1710;
+  --bg-card-2: #241c13;
+  --emerald: #fbbf24;
+  --border: rgba(251, 191, 36, 0.2);
+  --border-strong: rgba(251, 191, 36, 0.44);
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(143, 174, 160, 0.22); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(16, 217, 138, 0.45); }
+
+@keyframes tabFadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.tab-panel.active {
+  display: flex;
+  animation: tabFadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card {
+  background: linear-gradient(165deg, rgba(19, 32, 27, 0.78), rgba(11, 20, 17, 0.88));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  transition: border-color 0.22s ease, box-shadow 0.24s ease, transform 0.22s ease;
+}
+.card:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.34);
+}
+
+.kpi {
+  border-radius: 16px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.kpi:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+}
+
+.btn {
+  border-radius: 12px;
+  transition: transform 0.14s ease, box-shadow 0.2s ease, background 0.16s ease, border-color 0.16s ease;
+}
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn-primary { box-shadow: 0 6px 18px rgba(16, 217, 138, 0.22); }
+.btn-primary:hover:not(:disabled) { box-shadow: 0 8px 24px rgba(16, 217, 138, 0.36); transform: translateY(-1px); }
+.btn-gold { box-shadow: 0 6px 18px rgba(250, 204, 21, 0.18); }
+
+.theme-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+}
+.theme-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.theme-dot:hover { transform: scale(1.12); }
+.theme-dot.active { border-color: #ffffff; }
+.theme-dot[data-set-theme="aurora"] { background: linear-gradient(135deg, #10d98a, #065f46); }
+.theme-dot[data-set-theme="midnight"] { background: linear-gradient(135deg, #38bdf8, #1e3a8a); }
+.theme-dot[data-set-theme="gold"] { background: linear-gradient(135deg, #fbbf24, #92400e); }
+
+.kbd-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.kbd-pill:hover { color: var(--text); border-color: var(--border-strong); background: rgba(255, 255, 255, 0.07); }
+.kbd-pill kbd {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--emerald);
+}
+
+/* Map Adaptation Radar */
+.radar-layout {
+  display: grid;
+  grid-template-columns: 332px 1fr;
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .radar-layout { grid-template-columns: 1fr; }
+}
+.radar-frame {
+  position: relative;
+  background: radial-gradient(circle at center, rgba(16, 217, 138, 0.08), rgba(4, 9, 8, 0.94));
+  border: 1px solid var(--border-strong);
+  border-radius: 18px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+#mapRadarCanvas {
+  width: 312px;
+  height: 312px;
+  border-radius: 12px;
+  background: #040908;
+  display: block;
+}
+.radar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+.radar-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.r-dot { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+
+.adapt-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.adapt-stat {
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.adapt-stat small { display: block; font-size: 11px; color: var(--muted); }
+.adapt-stat strong { display: block; font-size: 18px; font-family: "Space Grotesk", sans-serif; margin-top: 2px; }
+
+/* Command Palette (Ctrl+K) */
+.cmdk-box {
+  background: rgba(13, 22, 19, 0.96);
+  backdrop-filter: blur(22px);
+  border: 1px solid var(--border-strong);
+  border-radius: 18px;
+  width: min(560px, 100%);
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+.cmdk-input {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  padding: 16px 18px;
+  font-size: 15px;
+  font-family: inherit;
+  outline: none;
+}
+.cmdk-list { max-height: 360px; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.cmdk-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 11px;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text);
+  text-align: left;
+  font-size: 13px;
+  transition: all 0.14s ease;
+}
+.cmdk-item:hover {
+  background: rgba(16, 217, 138, 0.12);
+  border-color: var(--border-strong);
+}
+
+/* Video Lightbox Modal */
+.video-modal-grid {
+  display: grid;
+  grid-template-columns: 270px 1fr;
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 720px) {
+  .video-modal-grid { grid-template-columns: 1fr; }
+}
+.soft-pill-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(16, 217, 138, 0.08);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--emerald);
+}

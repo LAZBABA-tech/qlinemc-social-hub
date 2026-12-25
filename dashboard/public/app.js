@@ -79,6 +79,7 @@ async function loadState() {
   loadEyeStatus();
   loadHabitatStatus();
   loadAutopilotStatus();
+  loadMapAdapter();
 }
 
 async function loadAutopilotStatus() {
@@ -1068,3 +1069,319 @@ document.getElementById("btnApRunNow").addEventListener("click", async () => {
 });
 
 loadState();
+
+/* =========================================================
+   SOFT-FLOW STUDIO UX v2.0 — Radar, Themes, Ctrl+K, Lightbox
+   ========================================================= */
+let mapAdapterData = null;
+
+function applyTheme(theme) {
+  const t = ["aurora", "midnight", "gold"].includes(theme) ? theme : "aurora";
+  if (t === "aurora") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", t);
+  localStorage.setItem("qline_theme", t);
+  document.querySelectorAll(".theme-dot").forEach((b) => b.classList.toggle("active", b.dataset.setTheme === t));
+}
+document.querySelectorAll(".theme-dot").forEach((b) =>
+  b.addEventListener("click", () => {
+    applyTheme(b.dataset.setTheme);
+    toast(`✦ Soft tema güncellendi: ${b.title}`);
+  })
+);
+applyTheme(localStorage.getItem("qline_theme") || "aurora");
+
+function drawRadarCanvas(profile) {
+  const canvas = document.getElementById("mapRadarCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#040908";
+  ctx.fillRect(0, 0, W, H);
+
+  if (!profile || !profile.radar || !profile.radar.rows) {
+    ctx.fillStyle = "#8faea0";
+    ctx.font = "13px Inter, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Harita verisi yok — 'Tara' butonuna basın", W / 2, H / 2);
+    return;
+  }
+
+  const rows = profile.radar.rows;
+  const n = rows.length;
+  const cell = W / n;
+  const palette = {
+    S: "rgba(16, 217, 138, 0.52)",
+    B: "rgba(56, 189, 248, 0.85)",
+    T: "#facc15",
+    L: "rgba(244, 63, 94, 0.78)",
+    C: "#fb923c",
+    K: "rgba(192, 132, 252, 0.88)",
+    W: "rgba(148, 163, 184, 0.25)",
+    V: "rgba(15, 23, 42, 0.28)",
+  };
+
+  for (let gz = 0; gz < n; gz++) {
+    const row = rows[gz];
+    for (let gx = 0; gx < n; gx++) {
+      const ch = row[gx];
+      ctx.fillStyle = palette[ch] || palette.V;
+      const x = gx * cell + 1;
+      const y = gz * cell + 1;
+      const s = Math.max(2, cell - 2);
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, y, s, s, 3);
+      else ctx.rect(x, y, s, s);
+      ctx.fill();
+    }
+  }
+
+  ctx.strokeStyle = "rgba(16, 217, 138, 0.18)";
+  ctx.lineWidth = 1;
+  [W * 0.22, W * 0.38, W * 0.48].forEach((r) => {
+    ctx.beginPath();
+    ctx.arc(W / 2, H / 2, r, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  ctx.strokeStyle = "#facc15";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(W / 2, H / 2, 7, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+function renderSelectedMapZone(zoneKey) {
+  if (!mapAdapterData || !mapAdapterData.zones) return;
+  const z = mapAdapterData.zones[zoneKey] || Object.values(mapAdapterData.zones)[0];
+  if (!z) return;
+  const plan = mapAdapterData.adaptation_plans?.[z.zone_name] || {};
+  const st = z.stats || {};
+  const tac = z.tactics || {};
+
+  const badge = document.getElementById("mapClassBadge");
+  if (badge) badge.textContent = z.terrain_class || "ADAPTE EDİLDİ";
+
+  const metricsEl = document.getElementById("mapAdaptMetrics");
+  if (metricsEl) {
+    metricsEl.innerHTML = `
+      <div class="adapt-stat"><small>Güvenli Zemin</small><strong style="color:#10d98a">${fmtNum(st.safe_tiles || 0)}</strong></div>
+      <div class="adapt-stat"><small>Köprü / Tuzak</small><strong style="color:#facc15">${fmtNum((st.bridge_tiles || 0) + (st.trap_blocks || 0))}</strong></div>
+      <div class="adapt-stat"><small>Lav / Tehlike</small><strong style="color:#f43f5e">${fmtNum(st.lava_hazards || 0)}</strong></div>
+      <div class="adapt-stat"><small>Açık Kamera LOS</small><strong style="color:#c084fc">${fmtNum(st.clear_camera_angles || 0)}</strong></div>
+    `;
+  }
+
+  const sumEl = document.getElementById("mapAdaptSummary");
+  if (sumEl) {
+    sumEl.innerHTML = `<strong>Strateji (${escapeHtml(tac.combat_style || "adaptive")}):</strong> ${escapeHtml(tac.summary_tr || "Harita profili yüklendi.")}<br/><span class="muted">Önerilen Senaryo: <strong>${escapeHtml(plan.recommended_scenario || tac.recommended_scenario || "bridge_trap")}</strong> • Kamera Spline: <strong>${escapeHtml(plan.recommended_cam_path || "orbit")}</strong> • Sunucu: <code>${escapeHtml(z.server || "127.0.0.1:25565")}</code></span>`;
+  }
+
+  drawRadarCanvas(z);
+}
+
+async function loadMapAdapter() {
+  try {
+    const res = await fetch("/api/map-adapter/summary");
+    if (!res.ok) return;
+    mapAdapterData = await res.json();
+    const sel = document.getElementById("mapZoneSelect");
+    const zones = Object.keys(mapAdapterData.zones || {});
+    if (sel) {
+      sel.innerHTML = zones.length
+        ? zones
+            .map(
+              (k) =>
+                `<option value="${escapeHtml(k)}" ${k === mapAdapterData.active_zone ? "selected" : ""}>${escapeHtml(k)} (${escapeHtml(mapAdapterData.zones[k].terrain_class)})</option>`
+            )
+            .join("")
+        : `<option value="">Henüz taranmış harita yok</option>`;
+    }
+    if (zones.length) {
+      renderSelectedMapZone(mapAdapterData.active_zone || zones[0]);
+    } else {
+      drawRadarCanvas(null);
+    }
+  } catch {}
+}
+
+document.getElementById("mapZoneSelect")?.addEventListener("change", async (e) => {
+  const zone = e.target.value;
+  if (!zone) return;
+  renderSelectedMapZone(zone);
+  await fetch("/api/map-adapter/set-active", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ zone }),
+  });
+  toast(`✓ Aktif harita adaptasyonu değişti: ${zone}`);
+});
+
+document.getElementById("btnScanCustomMap")?.addEventListener("click", async () => {
+  const hostRaw = (document.getElementById("mapScanHost").value || "127.0.0.1").trim();
+  const [host, portStr] = hostRaw.split(":");
+  const port = Number(portStr || 25565);
+  const zone = (document.getElementById("mapScanZone").value || "custom_arena").trim();
+  const sumEl = document.getElementById("mapAdaptSummary");
+  sumEl.textContent = `⏳ QLineScout botu ${host}:${port} sunucusuna bağlanıp 3D haritayı tarıyor...`;
+  try {
+    const res = await fetch("/api/map-adapter/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ host, port, zone }),
+    });
+    const d = await res.json();
+    if (!res.ok || !d.ok) throw new Error(d.error || "Tarama başarısız");
+    toast(`✓ Haritaya adapte olundu: ${d.profile.terrain_class}`);
+    await loadMapAdapter();
+  } catch (err) {
+    sumEl.textContent = `Hata: ${err.message}`;
+  }
+});
+
+document.getElementById("btnScanAllStudio")?.addEventListener("click", async () => {
+  const sumEl = document.getElementById("mapAdaptSummary");
+  sumEl.textContent = "⏳ 3 Stüdyo bölgesi (Kış Kalesi, Gladyatör Kolezyumu, Zengin vs Fakir) 3D taranıyor...";
+  try {
+    const res = await fetch("/api/map-adapter/scan-all-studio", { method: "POST" });
+    const d = await res.json();
+    if (!res.ok || !d.ok) throw new Error(d.error || "Çoklu tarama hatası");
+    toast(`✓ ${d.total} stüdyo haritası başarıyla adapte edildi!`);
+    await loadMapAdapter();
+  } catch (err) {
+    sumEl.textContent = `Hata: ${err.message}`;
+  }
+});
+
+document.getElementById("btnCopyCamPlan")?.addEventListener("click", () => {
+  const sel = document.getElementById("mapZoneSelect")?.value;
+  const plan = mapAdapterData?.adaptation_plans?.[sel];
+  if (!plan) return toast("Önce bir harita seçin");
+  copyText(
+    `/${plan.qcam_command}\n` + (plan.spectator_keyframes || []).map((c) => `/${c}`).join("\n"),
+    "Adaptif kamera planı kopyalandı"
+  );
+});
+
+function openVideoLightbox(url, title, meta = "", ttCap = "", igCap = "") {
+  const modal = document.getElementById("videoLightboxModal");
+  const vid = document.getElementById("vlVideo");
+  document.getElementById("vlTitle").textContent = title || "9:16 Video Önizleme";
+  document.getElementById("vlMeta").textContent = meta || "1080×1920 • 30 FPS • QLineMC Studio";
+  document.getElementById("vlTiktokCap").textContent =
+    ttCap || `${title}\n\n🎮 IP: play.qlinemc.net\n⚔️ Mod: TrapPvP\n#minecraft #qlinemc #trappvp #minecrafttürkiye`;
+  document.getElementById("vlInstaCap").textContent =
+    igCap || `${title}\n\n🎮 Sunucu: QLineMC (TrapPvP)\n#minecraft #qlinemc #trappvp #minecrafttuzak`;
+  document.getElementById("vlDownload").href = url;
+  vid.src = url;
+  modal.classList.remove("hidden");
+  vid.play().catch(() => {});
+}
+window.openVideoLightbox = openVideoLightbox;
+
+function closeVideoLightbox() {
+  const modal = document.getElementById("videoLightboxModal");
+  const vid = document.getElementById("vlVideo");
+  vid.pause();
+  vid.removeAttribute("src");
+  modal.classList.add("hidden");
+}
+document.getElementById("closeVideoLightbox")?.addEventListener("click", closeVideoLightbox);
+document.getElementById("videoLightboxModal")?.addEventListener("click", (e) => {
+  if (e.target.id === "videoLightboxModal") closeVideoLightbox();
+});
+document.getElementById("btnVlCopyTt")?.addEventListener("click", () =>
+  copyText(document.getElementById("vlTiktokCap").textContent, "TikTok açıklaması kopyalandı")
+);
+document.getElementById("btnVlCopyIg")?.addEventListener("click", () =>
+  copyText(document.getElementById("vlInstaCap").textContent, "Linksiz Instagram açıklaması kopyalandı")
+);
+
+document.addEventListener("click", (e) => {
+  const a = e.target.closest('a[href^="/outputs/"]');
+  if (a && !a.hasAttribute("download")) {
+    e.preventDefault();
+    const url = a.getAttribute("href");
+    const name = decodeURIComponent(url.split("/").pop() || "QLineMC Video");
+    const matched = (state.db?.videos || []).find((v) => v.outputFile === url);
+    openVideoLightbox(
+      url,
+      matched?.title || name,
+      `${name} • 9:16 Dikey Master`,
+      matched?.caption || "",
+      matched?.captionInstagram || ""
+    );
+  }
+});
+
+const CMDK_ACTIONS = [
+  { label: "✦ Yaşam Alanı (VDS Core & Radar)", hint: "Sekme", run: () => switchTab("habitat") },
+  { label: "◈ Genel Bakış & 5×3 Kanal Matrisi", hint: "Sekme", run: () => switchTab("overview") },
+  { label: "▤ 15 Kanal Yönetimi", hint: "Sekme", run: () => switchTab("channels") },
+  { label: "🎬 AI Video Stüdyosu (9:16 Render)", hint: "Sekme", run: () => switchTab("studio") },
+  { label: "👁 Canlı Göz, RCON Kamera & Botlar", hint: "Sekme", run: () => switchTab("eye") },
+  { label: "◷ İçerik Takvimi", hint: "Sekme", run: () => switchTab("calendar") },
+  { label: "◎ @craftavia Rakip Analizi", hint: "Sekme", run: () => switchTab("competitor") },
+  { label: "⚖️ Ortamı Otomatik Dengele (Governor)", hint: "Eylem", run: () => document.getElementById("btnAutoBalance")?.click() },
+  { label: "🌐 Tüm 3 Stüdyo Haritasını 3D Tara", hint: "MapAdapter", run: () => { switchTab("habitat"); document.getElementById("btnScanAllStudio")?.click(); } },
+  { label: "🔔 Otopilot Bildirim Testi Gönder", hint: "Otopilot", run: () => document.getElementById("btnApTestNotify")?.click() },
+  { label: "🎨 Tema: Emerald Aurora", hint: "Tema", run: () => applyTheme("aurora") },
+  { label: "🎨 Tema: Midnight Sky", hint: "Tema", run: () => applyTheme("midnight") },
+  { label: "🎨 Tema: Obsidian Gold", hint: "Tema", run: () => applyTheme("gold") },
+];
+
+function renderCmdk(query = "") {
+  const q = query.trim().toLowerCase();
+  const items = CMDK_ACTIONS.filter((a) => !q || a.label.toLowerCase().includes(q) || a.hint.toLowerCase().includes(q));
+  const list = document.getElementById("cmdkList");
+  list.innerHTML = items
+    .map(
+      (a, i) => `<button class="cmdk-item" data-cmdk-idx="${i}">
+        <span>${escapeHtml(a.label)}</span>
+        <span class="badge badge-muted">${escapeHtml(a.hint)}</span>
+      </button>`
+    )
+    .join("");
+  list.querySelectorAll("[data-cmdk-idx]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.cmdkIdx);
+      closeCmdk();
+      items[idx]?.run();
+    });
+  });
+}
+
+function openCmdk() {
+  const modal = document.getElementById("cmdkModal");
+  const inp = document.getElementById("cmdkInput");
+  inp.value = "";
+  renderCmdk("");
+  modal.classList.remove("hidden");
+  setTimeout(() => inp.focus(), 20);
+}
+function closeCmdk() {
+  document.getElementById("cmdkModal")?.classList.add("hidden");
+}
+
+document.getElementById("btnOpenCmdk")?.addEventListener("click", openCmdk);
+document.getElementById("cmdkInput")?.addEventListener("input", (e) => renderCmdk(e.target.value));
+document.getElementById("cmdkModal")?.addEventListener("click", (e) => {
+  if (e.target.id === "cmdkModal") closeCmdk();
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    openCmdk();
+  } else if (e.key === "Escape") {
+    closeCmdk();
+    closeVideoLightbox();
+  }
+});
+
+setInterval(() => {
+  if (!document.hidden && state.activeTab === "habitat") {
+    loadHabitatStatus();
+    loadAutopilotStatus();
+  }
+}, 15000);
