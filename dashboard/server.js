@@ -695,6 +695,32 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { recording: rec });
     }
 
+    if (pathname === "/api/eye/terrain" && req.method === "GET") {
+      const tp = path.join(ROOT_DIR, "data", "terrain_profiles.json");
+      if (!fs.existsSync(tp)) return sendJson(res, 200, { zones: {}, active_zone: null });
+      return sendJson(res, 200, JSON.parse(fs.readFileSync(tp, "utf-8")));
+    }
+
+    if (pathname === "/api/eye/scan-terrain" && req.method === "POST") {
+      const body = await readBody(req);
+      const cfg = readCamConfig();
+      const zone = String(body.zone || "winter_citadel");
+      const mapperPath = path.join(CAMERA_DIR, "actor_bots", "terrain_mapper.js");
+      const result = await new Promise((resolve, reject) => {
+        const proc = spawn("node", [mapperPath, "--host", cfg.host || "127.0.0.1", "--port", "25565", "--zone", zone], {
+          cwd: ROOT_DIR,
+        });
+        let out = "", err = "";
+        proc.stdout.on("data", (d) => (out += d.toString("utf-8")));
+        proc.stderr.on("data", (d) => (err += d.toString("utf-8")));
+        proc.on("close", (code) => {
+          if (code !== 0) return reject(new Error(err || out || `Exit ${code}`));
+          try { resolve(JSON.parse(out.trim())); } catch { resolve({ ok: true, raw: out }); }
+        });
+      });
+      return sendJson(res, 200, result);
+    }
+
     if (pathname === "/api/eye/autonomous" && req.method === "POST") {
       const body = await readBody(req);
       const args = [

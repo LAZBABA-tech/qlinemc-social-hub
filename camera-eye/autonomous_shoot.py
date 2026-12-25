@@ -27,7 +27,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT_DIR / "vds-habitat" / "launcher"))
 from qline_launcher import ensure_secret, launch_standalone
 
-ACTOR_SCRIPT = ROOT_DIR / "camera-eye" / "actor_bots" / "pro_actors.js"
+ACTOR_SCRIPT = ROOT_DIR / "camera-eye" / "actor_bots" / "smart_actors.js"
 DIRECTOR_SCRIPT = ROOT_DIR / "video-engine" / "ai_director.py"
 DB_PATH = ROOT_DIR / "data" / "db.json"
 RAW_DIR = ROOT_DIR / "assets" / "raw_captures"

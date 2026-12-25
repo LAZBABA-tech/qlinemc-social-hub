@@ -854,6 +854,24 @@ document.getElementById("btnPrepCam").addEventListener("click", () => rconAction
 document.getElementById("btnOrbitCam").addEventListener("click", () =>
   rconAction("orbit", { x: 0, y: -29, z: 0, duration: 10 })
 );
+document.getElementById("btnScanTerrain").addEventListener("click", async () => {
+  const st = document.getElementById("rconStatus");
+  st.textContent = "🗺️ QLineScout botu 3D blok dünyasını tarayıp tuzak/köprü/lav/kamera noktalarını tanımlıyor...";
+  try {
+    const res = await fetch("/api/eye/scan-terrain", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ zone: "winter_citadel" }),
+    });
+    const d = await res.json();
+    if (!res.ok || !d.ok) throw new Error(d.error || "Tarama hatası");
+    const p = d.profile;
+    st.textContent = `✓ Arazi Tanımlandı: ${p.terrain_class} • Tuzak Blok: ${p.stats.trap_blocks} • Köprü: ${p.stats.bridge_tiles} • Lav Tehlikesi: ${p.stats.lava_hazards} • Açık Kamera Açısı: ${p.stats.clear_camera_angles}`;
+    toast(`3D Arazi tanımlandı: ${p.terrain_class}`);
+  } catch (err) {
+    st.textContent = `Tarama hatası: ${err.message}`;
+  }
+});
 document.getElementById("btnFollowPlayer").addEventListener("click", () =>
   rconAction("follow", { target: document.getElementById("rconTarget").value.trim() })
 );
