@@ -177,7 +177,39 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h3>3. GPU'suz Windows Server VDS Tek-Tık Kurulum Paketi</h3>
+              <h3>3. 7/24 Otopilot & Bildirim Merkezi (12:00 • 17:00 • 21:00 TR)</h3>
+              <p class="muted">Belirlenen saatlerde ortamı dengeler, bağımsız launcher + akıllı botlarla video çeker, Discord Webhook ve panele anında bildirim gönderir.</p>
+            </div>
+            <span class="badge badge-emerald" id="apBadge">OTOPİLOT AKTİF</span>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label>Çekim Saatleri (TR, virgülle)</label>
+              <input id="apHours" class="input" value="12, 17, 21" />
+            </div>
+            <div class="field">
+              <label>Discord Webhook URL (Anlık Video Bildirimi İçin)</label>
+              <input id="apWebhook" class="input" placeholder="https://discord.com/api/webhooks/..." />
+            </div>
+            <div class="field col-2 checkbox-field">
+              <label class="checkbox-label">
+                <input type="checkbox" id="apEnabled" checked />
+                <span>VDS 7/24 Otopilot Zamanlayıcısı Aktif</span>
+              </label>
+            </div>
+            <div class="field col-2 studio-actions-row">
+              <button class="btn btn-primary btn-sm" id="btnApSave">💾 Otopilot Ayarlarını Kaydet</button>
+              <button class="btn btn-gold btn-sm" id="btnApTestNotify">🔔 Test Bildirimi Gönder</button>
+              <button class="btn btn-ghost btn-sm" id="btnApRunNow">▶ Şimdi 1 Döngü Başlat</button>
+            </div>
+          </div>
+          <div id="apNotifList" style="margin-top:12px"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>4. GPU'suz Windows Server VDS Tek-Tık Kurulum Paketi</h3>
               <p class="muted">Yeni aldığın ekran kartsız Windows Server VDS'e <code>qlinemc-social-hub</code> klasörünü attıktan sonra Yönetici PowerShell'de tek şu komutu çalıştır:</p>
             </div>
             <button class="btn btn-primary btn-sm" id="btnCopyVdsCmd">📋 VDS Komutunu Kopyala</button>

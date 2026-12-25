@@ -78,6 +78,27 @@ async function loadState() {
   renderAll();
   loadEyeStatus();
   loadHabitatStatus();
+  loadAutopilotStatus();
+}
+
+async function loadAutopilotStatus() {
+  try {
+    const res = await fetch("/api/autopilot");
+    const ap = await res.json();
+    document.getElementById("apHours").value = (ap.scheduleHours || [12, 17, 21]).join(", ");
+    document.getElementById("apWebhook").value = ap.discordWebhookUrl || "";
+    document.getElementById("apEnabled").checked = Boolean(ap.enabled);
+    const badge = document.getElementById("apBadge");
+    if (badge) badge.textContent = ap.enabled ? "OTOPİLOT AKTİF" : "DURAKLATILDI";
+    const list = document.getElementById("apNotifList");
+    const items = ap.notifications || [];
+    list.innerHTML = items.slice(0, 6).map((n) => `
+      <div class="hook-item">
+        <div><strong>${escapeHtml(n.title)}</strong><div class="muted">${escapeHtml(n.message)}</div></div>
+        <span class="badge ${n.level === "error" ? "badge-yt" : n.level === "success" ? "badge-emerald" : "badge-gold"}">${escapeHtml((n.time || "").slice(11, 16))}</span>
+      </div>
+    `).join("") || `<p class="muted">Henüz bildirim yok.</p>`;
+  } catch {}
 }
 
 async function loadHabitatStatus() {
@@ -1005,6 +1026,39 @@ document.getElementById("btnBuildArena").addEventListener("click", async () => {
     toast(`✓ ${d.arena} kuruldu (${d.commands_executed} komut)!`);
   } else {
     toast(`Hata: ${d.error}`);
+  }
+});
+
+document.getElementById("btnApSave").addEventListener("click", async () => {
+  const res = await fetch("/api/autopilot/config", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      enabled: document.getElementById("apEnabled").checked,
+      scheduleHours: document.getElementById("apHours").value,
+      discordWebhookUrl: document.getElementById("apWebhook").value.trim(),
+    }),
+  });
+  if (res.ok) {
+    toast("✓ Otopilot zamanlayıcı ayarları kaydedildi!");
+    loadAutopilotStatus();
+  }
+});
+
+document.getElementById("btnApTestNotify").addEventListener("click", async () => {
+  const res = await fetch("/api/autopilot/test-notify", { method: "POST" });
+  const d = await res.json();
+  if (res.ok) {
+    toast(`✓ Test bildirimi işlendi (Discord: ${d.discord?.sent ? "Gönderildi" : "URL yok — sadece panel"})`);
+    loadAutopilotStatus();
+  }
+});
+
+document.getElementById("btnApRunNow").addEventListener("click", async () => {
+  const res = await fetch("/api/autopilot/run-now", { method: "POST" });
+  if (res.ok) {
+    toast("🎬 Otopilot video çekim döngüsü başlatıldı!");
+    setTimeout(loadAutopilotStatus, 2000);
   }
 });
 

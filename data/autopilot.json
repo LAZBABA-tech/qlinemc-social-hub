@@ -1,0 +1,41 @@
+{
+  "enabled": true,
+  "timezone": "Europe/Istanbul",
+  "scheduleHours": [
+    12,
+    17,
+    21
+  ],
+  "discordWebhookUrl": "",
+  "rotation": [
+    "bridge_trap",
+    "pvp_duel",
+    "ambush_3v1"
+  ],
+  "nextIndex": 0,
+  "lastRunAt": null,
+  "lastRunSlot": null,
+  "notifications": [
+    {
+      "id": "notif-1798234700757",
+      "time": "2026-12-25T21:38:20.757Z",
+      "level": "info",
+      "title": "🔔 QLineMC Otopilot Bildirim Testi",
+      "message": "Bildirim ve zamanlayıcı hattı aktif! Günde 3 kez (12:00, 17:00, 21:00 TR) yeni video üretildiğinde buradan haber alacaksın."
+    },
+    {
+      "id": "notif-1798234698381",
+      "time": "2026-12-25T21:38:18.381Z",
+      "level": "info",
+      "title": "🔔 QLineMC Otopilot Bildirim Testi",
+      "message": "Bildirim ve zamanlayıcı hattı aktif! Günde 3 kez (12:00, 17:00, 21:00 TR) yeni video üretildiğinde buradan haber alacaksın."
+    },
+    {
+      "id": "notif-init",
+      "time": "2026-12-25T18:20:00Z",
+      "level": "info",
+      "title": "QLineMC 7/24 Otopilot Hazır",
+      "message": "Her gün 12:00, 17:00 ve 21:00 (Europe/Istanbul) döngüsü tanımlandı. Discord Webhook eklendiğinde tüm çekim sonuçları otomatik iletilir."
+    }
+  ]
+}

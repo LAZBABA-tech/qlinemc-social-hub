@@ -551,6 +551,47 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, result);
     }
 
+    if (pathname === "/api/autopilot" && req.method === "GET") {
+      const ap = path.join(ROOT_DIR, "data", "autopilot.json");
+      return sendJson(res, 200, fs.existsSync(ap) ? JSON.parse(fs.readFileSync(ap, "utf-8")) : { enabled: false, notifications: [] });
+    }
+
+    if (pathname === "/api/autopilot/config" && req.method === "POST") {
+      const body = await readBody(req);
+      const ap = path.join(ROOT_DIR, "data", "autopilot.json");
+      const cur = fs.existsSync(ap) ? JSON.parse(fs.readFileSync(ap, "utf-8")) : { notifications: [] };
+      const hours = String(body.scheduleHours ?? (cur.scheduleHours || [12, 17, 21]).join(","))
+        .split(",")
+        .map((s) => Number(s.trim()))
+        .filter((n) => Number.isInteger(n) && n >= 0 && n <= 23);
+      const next = {
+        ...cur,
+        enabled: body.enabled !== undefined ? Boolean(body.enabled) : cur.enabled,
+        scheduleHours: hours.length ? hours : [12, 17, 21],
+        discordWebhookUrl: String(body.discordWebhookUrl ?? cur.discordWebhookUrl ?? "").trim(),
+      };
+      fs.writeFileSync(ap, JSON.stringify(next, null, 2), "utf-8");
+      return sendJson(res, 200, { ok: true, autopilot: next });
+    }
+
+    if (pathname === "/api/autopilot/test-notify" && req.method === "POST") {
+      const daemon = path.join(HABITAT_DIR, "autopilot_daemon.js");
+      const out = await new Promise((resolve, reject) => {
+        const p = spawn("node", [daemon, "--notify-test"], { cwd: ROOT_DIR });
+        let s = "", e = "";
+        p.stdout.on("data", (d) => (s += d.toString("utf-8")));
+        p.stderr.on("data", (d) => (e += d.toString("utf-8")));
+        p.on("close", (code) => (code === 0 ? resolve(JSON.parse(s.trim())) : reject(new Error(e || s))));
+      });
+      return sendJson(res, 200, out);
+    }
+
+    if (pathname === "/api/autopilot/run-now" && req.method === "POST") {
+      const daemon = path.join(HABITAT_DIR, "autopilot_daemon.js");
+      spawn("node", [daemon, "--run-now"], { cwd: ROOT_DIR, detached: true, stdio: "ignore" }).unref();
+      return sendJson(res, 200, { ok: true, message: "Otopilot çekim döngüsü arka planda başlatıldı!" });
+    }
+
     if (pathname === "/api/habitat/balance" && req.method === "POST") {
       const result = await runPython("adaptive_governor.py", ["--apply"], HABITAT_DIR);
       return sendJson(res, 200, result);

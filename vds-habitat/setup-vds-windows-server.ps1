@@ -85,7 +85,9 @@ try {
     $action = New-ScheduledTaskAction -Execute "node.exe" -Argument "`"$Root\dashboard\server.js`"" -WorkingDirectory $Root
     $trigger = New-ScheduledTaskTrigger -AtStartup
     Register-ScheduledTask -TaskName "QLineMC-Living-Panel" -Action $action -Trigger $trigger -RunLevel Highest -Force | Out-Null
-    Write-Host "      OK: QLineMC-Living-Panel otomatik baslangic gorevi kuruldu!" -ForegroundColor Green
+    $apAction = New-ScheduledTaskAction -Execute "node.exe" -Argument "`"$Root\vds-habitat\autopilot_daemon.js`"" -WorkingDirectory $Root
+    Register-ScheduledTask -TaskName "QLineMC-Autopilot-Daemon" -Action $apAction -Trigger $trigger -RunLevel Highest -Force | Out-Null
+    Write-Host "      OK: QLineMC-Living-Panel + QLineMC-Autopilot-Daemon 7/24 gorevleri kuruldu!" -ForegroundColor Green
 } catch {
     Write-Host "      Not: Yonetici izni olmadan Firewall/Task atlandi ($($_.Exception.Message))." -ForegroundColor Yellow
 }
