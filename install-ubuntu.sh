@@ -10,6 +10,10 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUN_USER="${SUDO_USER:-$(whoami)}"
 VENV_DIR="$ROOT_DIR/.venv"
 PY_BIN="$VENV_DIR/bin/python"
+SKIP_TEST_SERVER=0
+for arg in "$@"; do
+  [ "$arg" = "--skip-test-server" ] && SKIP_TEST_SERVER=1
+done
 
 echo "=================================================================="
 echo "  QLineMC Living Core v2.0 — Ubuntu Headless VDS Tek-Komut Kurulum"
@@ -63,24 +67,28 @@ echo "[3/7] Mineflayer + Pathfinder harita adaptasyon botları kuruluyor..."
 echo "[4/7] QLineSoft v1.0 GPU'suz VDS shader paketi derleniyor..."
 "$PY_BIN" "$ROOT_DIR/vds-habitat/launcher/qline_launcher.py" --action build-shader >/dev/null
 
-# 5. PaperMC 1.21.4 + ViaVersion + ViaBackwards (yoksa indir)
-echo "[5/7] PaperMC 1.21.4 Stüdyo Sunucusu ve eklentiler kontrol ediliyor..."
-mkdir -p "$ROOT_DIR/test-server/plugins"
-if [ ! -f "$ROOT_DIR/test-server/paper.jar" ]; then
-  PAPER_URL="$(curl -fsSL -H 'User-Agent: QLineMC-Ubuntu/2.0' 'https://fill.papermc.io/v3/projects/paper/versions/1.21.4/builds' | jq -r '.[0].downloads."server:default".url')"
-  curl -fsSL -H 'User-Agent: QLineMC-Ubuntu/2.0' "$PAPER_URL" -o "$ROOT_DIR/test-server/paper.jar"
-  echo "eula=true" > "$ROOT_DIR/test-server/eula.txt"
-fi
-for slug in viaversion viabackwards; do
-  if ! ls "$ROOT_DIR/test-server/plugins"/${slug}*.jar >/dev/null 2>&1; then
-    DL_JSON="$(curl -fsSL -H 'User-Agent: QLineMC-Ubuntu/2.0' "https://api.modrinth.com/v2/project/${slug}/version")"
-    DL_URL="$(echo "$DL_JSON" | jq -r '([.[] | select(.loaders | index("paper") or index("spigot"))][0] // .[0]).files[] | select(.filename | endswith(".jar")) | .url' | head -n1)"
-    DL_NAME="$(echo "$DL_JSON" | jq -r '([.[] | select(.loaders | index("paper") or index("spigot"))][0] // .[0]).files[] | select(.filename | endswith(".jar")) | .filename' | head -n1)"
-    if [ -n "$DL_URL" ] && [ "$DL_URL" != "null" ]; then
-      curl -fsSL "$DL_URL" -o "$ROOT_DIR/test-server/plugins/$DL_NAME"
-    fi
+# 5. PaperMC 1.21.4 + ViaVersion + ViaBackwards (ana sunucu kurulumunda --skip-test-server ile atlanır)
+if [ "$SKIP_TEST_SERVER" -eq 0 ]; then
+  echo "[5/7] PaperMC 1.21.4 Stüdyo Sunucusu ve eklentiler kontrol ediliyor..."
+  mkdir -p "$ROOT_DIR/test-server/plugins"
+  if [ ! -f "$ROOT_DIR/test-server/paper.jar" ]; then
+    PAPER_URL="$(curl -fsSL -H 'User-Agent: QLineMC-Ubuntu/2.0' 'https://fill.papermc.io/v3/projects/paper/versions/1.21.4/builds' | jq -r '.[0].downloads."server:default".url')"
+    curl -fsSL -H 'User-Agent: QLineMC-Ubuntu/2.0' "$PAPER_URL" -o "$ROOT_DIR/test-server/paper.jar"
+    echo "eula=true" > "$ROOT_DIR/test-server/eula.txt"
   fi
-done
+  for slug in viaversion viabackwards; do
+    if ! ls "$ROOT_DIR/test-server/plugins"/${slug}*.jar >/dev/null 2>&1; then
+      DL_JSON="$(curl -fsSL -H 'User-Agent: QLineMC-Ubuntu/2.0' "https://api.modrinth.com/v2/project/${slug}/version")"
+      DL_URL="$(echo "$DL_JSON" | jq -r '([.[] | select(.loaders | index("paper") or index("spigot"))][0] // .[0]).files[] | select(.filename | endswith(".jar")) | .url' | head -n1)"
+      DL_NAME="$(echo "$DL_JSON" | jq -r '([.[] | select(.loaders | index("paper") or index("spigot"))][0] // .[0]).files[] | select(.filename | endswith(".jar")) | .filename' | head -n1)"
+      if [ -n "$DL_URL" ] && [ "$DL_URL" != "null" ]; then
+        curl -fsSL "$DL_URL" -o "$ROOT_DIR/test-server/plugins/$DL_NAME"
+      fi
+    fi
+  done
+else
+  echo "[5/7] Ana sunucu modu (--skip-test-server): ekstra test PaperMC indirmesi atlandı."
+fi
 
 # .env şablonu + otomatik güçlü panel şifresi (yoksa)
 if [ ! -f "$ROOT_DIR/.env" ] && [ -f "$ROOT_DIR/.env.example" ]; then

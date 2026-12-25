@@ -65,15 +65,13 @@ $envBody = @(
 [System.IO.File]::WriteAllText($tmpEnv, $envBody + "`n", [System.Text.UTF8Encoding]::new($false))
 
 try {
-    Write-Host "[1/3] Sunucuda hedef klasor hazirlaniyor ($RemoteDir)..." -ForegroundColor Cyan
-    ssh -p $SshPort "${User}@${ServerIp}" "sudo mkdir -p $RemoteDir && sudo chown -R `$USER:`$USER $RemoteDir"
+    Write-Host "[1/2] Temiz QLineMC paketi ve .env (API Key + Sifre) yukleniyor (1. sifre girisi)..." -ForegroundColor Cyan
+    scp -P $SshPort $tmpTar $tmpEnv "${User}@${ServerIp}:/tmp/"
+    $tarName = Split-Path -Leaf $tmpTar
+    $envName = Split-Path -Leaf $tmpEnv
 
-    Write-Host "[2/3] Temiz QLineMC paketi ve .env (API Key + Sifre) yukleniyor..." -ForegroundColor Cyan
-    scp -P $SshPort $tmpTar "${User}@${ServerIp}:/tmp/qlinemc-deploy.tar.gz"
-    scp -P $SshPort $tmpEnv "${User}@${ServerIp}:${RemoteDir}/.env"
-
-    Write-Host "[3/3] Ubuntu VDS kurulumu calistiriliyor (Xvfb + Mesa + Port $PanelPort + 7/24 systemd)..." -ForegroundColor Cyan
-    $remoteCmd = "tar -xzf /tmp/qlinemc-deploy.tar.gz -C $RemoteDir && rm -f /tmp/qlinemc-deploy.tar.gz && chmod 600 $RemoteDir/.env && chmod +x $RemoteDir/install-ubuntu.sh $RemoteDir/start-ubuntu.sh && cd $RemoteDir && sudo ./install-ubuntu.sh"
+    Write-Host "[2/2] Ubuntu VDS kurulumu calistiriliyor (2. sifre girisi — Xvfb + Mesa + Port $PanelPort + 7/24 systemd)..." -ForegroundColor Cyan
+    $remoteCmd = "mkdir -p $RemoteDir && tar -xzf /tmp/$tarName -C $RemoteDir && mv -f /tmp/$envName $RemoteDir/.env && rm -f /tmp/$tarName && chmod 600 $RemoteDir/.env && chmod +x $RemoteDir/install-ubuntu.sh $RemoteDir/start-ubuntu.sh && cd $RemoteDir && sudo ./install-ubuntu.sh --skip-test-server"
     ssh -t -p $SshPort "${User}@${ServerIp}" $remoteCmd
 } finally {
     Remove-Item -Force -ErrorAction SilentlyContinue $tmpTar, $tmpEnv
