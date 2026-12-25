@@ -10,10 +10,10 @@ in vec2 texcoord;
 layout(location = 0) out vec4 fragColor;
 
 // QLineSoft Ayar Sabitleri (Yonetim panelinden canli guncellenebilir)
-#define QLINE_WARMTH 1.04
-#define QLINE_BLOOM 0.22
-#define QLINE_SATURATION 1.16
-#define QLINE_VIGNETTE 0.24
+#define QLINE_WARMTH 1.05
+#define QLINE_BLOOM 0.24
+#define QLINE_SATURATION 1.18
+#define QLINE_VIGNETTE 0.22
 
 vec3 acesFilm(vec3 x) {
     float a = 2.51;

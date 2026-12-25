@@ -942,6 +942,28 @@ document.getElementById("btnCopyVdsCmd").addEventListener("click", () => {
   copyText(document.getElementById("vdsCmdBox").textContent.trim(), "VDS tek-tık kurulum komutu kopyalandı");
 });
 
+document.getElementById("btnAutoBalance").addEventListener("click", async () => {
+  toast("⚖️ Sistem donanımına göre otomatik dengeleniyor...");
+  const res = await fetch("/api/habitat/balance", { method: "POST" });
+  const d = await res.json();
+  if (res.ok) {
+    toast(`✓ Profil: ${d.mode} (${d.settings?.fps}fps, RD=${d.settings?.render_distance})`);
+    document.getElementById("shaderStatus").textContent = d.settings?.reason || "Ortam dengelendi!";
+    loadHabitatStatus();
+  }
+});
+
+document.getElementById("btnBuildArena").addEventListener("click", async () => {
+  toast("🏔️ QLineMC Kış Kalesi & TrapPvP Kanyon arazisi inşa ediliyor...");
+  const res = await fetch("/api/habitat/build-arena", { method: "POST" });
+  const d = await res.json();
+  if (res.ok) {
+    toast(`✓ ${d.arena} kuruldu (${d.commands_executed} komut)!`);
+  } else {
+    toast(`Hata: ${d.error}`);
+  }
+});
+
 ["chSearch", "chFilterPlatform", "chFilterPillar", "chFilterStatus"].forEach((id) => {
   document.getElementById(id).addEventListener("input", renderChannels);
   document.getElementById(id).addEventListener("change", renderChannels);

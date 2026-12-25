@@ -1,74 +1,115 @@
 #!/usr/bin/env python3
 """
-QLineMC Test Sunucusu Otomatik TrapPvP Stüdyo Arenası İnşaatçısı (RCON).
-Sunucuya RCON üzerinden bağlanıp (0, -60, 0) düz dünyasında:
-  - Y=10 yüksekliğinde dev taş tuğla + obsidyen + zümrüt TrapPvP arenası ve dar savaş köprüsü
-  - Köprü ortasında gerçek çalışan Yapışkan Piston + Redstone + Basınç Plakalı ölüm tuzağı çukuru
-  - Çukurun dibinde ganimet odası, hazine sandıkları, meşaleler ve dekoratif lav kenarları
-  - Köprüde tam set Netherite savaşçı ve demir zırhlı tuzakçı figürleri
-  - Spawn noktasını arenaya bakan mükemmel kamera açısına ayarlar!
+QLineMC Yeni Arazî v2 — "Kış Kalesi & TrapPvP Kanyon Arenası" (RCON İnşaatçısı)
+Resmi yılbaşı/zümrüt QLINE logosuyla uyumlu, çok katmanlı sinematik TrapPvP arazisi:
+  - Doğal kademeli karlı uçurum kanyonu + donmuş buz şelaleleri
+  - 4 köşede siperlikli Gotik Obsidyen-Zümrüt Kale Kuleleri (deniz fenerleri, yeşil camlar, karlı çatılar)
+  - Köprü altında kemer destekli Ortaçağ Savaş Köprüsü + zincirden sarkan ruh fenerleri
+  - Köprü ortasında kamufle Yapışkan Piston + Redstone + Basınç Plakalı ölüm tuzağı + sahte yem sandığı
+  - 30 blok aşağıda zümrüt çerçeveli Ganimet Tapınağı + akıcı lav hendekleri + sütunlar
+  - Gökyüzünde süzülen dev QLineMC Zümrüt Kristali (sinematik arka plan)
 """
 
 import json
 import sys
-from pathlib import Path
-
 from rcon_director import MinecraftRCON, load_config
 
 
-def build_arena(rcon: MinecraftRCON) -> dict:
-    # Flat world tabanı Y=-60'ta; biz yüksek, derin çukurlu gerçek bir kanyon/köprü arenası kuruyoruz (Y=-55 .. Y=-15)
+def build_winter_citadel_arena(rcon: MinecraftRCON) -> dict:
     cmds = [
         "gamerule doDaylightCycle false",
         "gamerule doWeatherCycle false",
         "gamerule doMobSpawning false",
-        "time set 6000",
+        "time set 4500",  # Altın-sabah açılı güneş (QLineSoft shader ile en epik açı!)
         "weather clear",
         "setworldspawn 0 -29 -14",
-        # 1. Temizlik (hava)
-        "fill -22 -60 -22 22 -10 22 minecraft:air",
-        # 2. Derin taş/deepslate zemin & kanyon tabanı (Y=-60..-58)
-        "fill -20 -60 -20 20 -59 20 minecraft:deepslate_bricks",
-        # 3. 30 blok derinliğinde kanyon duvarları (Y=-58..-30)
-        "fill -20 -58 -20 20 -30 20 minecraft:stone_bricks hollow",
-        "fill -19 -29 -19 19 -12 19 minecraft:air",
-        # 4. Üst platform kenarları & zümrüt-obsidyen kale kuleleri (4 köşe)
-        "fill -20 -30 -20 20 -30 -12 minecraft:polished_deepslate",
-        "fill -20 -30 12 20 -30 20 minecraft:polished_deepslate",
-        "fill -20 -30 -12 -14 -30 12 minecraft:polished_deepslate",
-        "fill 14 -30 -12 20 -30 12 minecraft:polished_deepslate",
-        # 4 Zümrüt Kale Kulesi
-        "fill -19 -29 -19 -16 -18 -16 minecraft:obsidian",
-        "fill -18 -17 -18 -17 -16 -17 minecraft:emerald_block",
-        "fill 16 -29 -19 19 -18 -16 minecraft:obsidian",
-        "fill 17 -17 -18 18 -16 -17 minecraft:emerald_block",
-        "fill -19 -29 16 -16 -18 19 minecraft:obsidian",
-        "fill -18 -17 17 -17 -16 18 minecraft:emerald_block",
-        "fill 16 -29 16 19 -18 19 minecraft:obsidian",
-        "fill 17 -17 17 18 -16 18 minecraft:emerald_block",
-        # 5. Ana TrapPvP Savaş Köprüsü (X=-2..2, Y=-30, Z=-12..12)
-        "fill -2 -30 -12 2 -30 12 minecraft:stone_bricks",
+        # 1. Geniş alan temizliği
+        "fill -26 -60 -26 26 -4 26 minecraft:air",
+        # 2. Kanyon tabanı (Y=-60..-59)
+        "fill -24 -60 -24 24 -59 24 minecraft:deepslate_tiles",
+        # 3. Dış kanyon kayalık kabuğu (kademeli teraslı görünüm)
+        "fill -24 -58 -24 24 -30 24 minecraft:deepslate_bricks hollow",
+        "fill -23 -29 -23 23 -6 23 minecraft:air",
+        # İç kanyon kademeli kaya çıkıntıları (doğal uçurum derinliği)
+        "fill -23 -58 -23 -20 -38 23 minecraft:cobbled_deepslate",
+        "fill 20 -58 -23 23 -38 23 minecraft:cobbled_deepslate",
+        "fill -20 -58 -23 20 -38 -20 minecraft:cobbled_deepslate",
+        "fill -20 -58 20 20 -38 23 minecraft:cobbled_deepslate",
+        # Kanyon duvarlarından akan donmuş buz şelaleleri (QLine kış teması!)
+        "fill -20 -57 -5 -20 -31 -3 minecraft:blue_ice",
+        "fill 20 -57 3 20 -31 5 minecraft:blue_ice",
+        "fill -20 -57 4 -20 -31 5 minecraft:packed_ice",
+        "fill 20 -57 -5 20 -31 -4 minecraft:packed_ice",
+        # 4. Üst Kale Terasları & Kar Örtüsü (Y=-30)
+        "fill -24 -30 -24 24 -30 -12 minecraft:polished_deepslate",
+        "fill -24 -30 12 24 -30 24 minecraft:polished_deepslate",
+        "fill -24 -30 -12 -15 -30 12 minecraft:polished_deepslate",
+        "fill 15 -30 -12 24 -30 12 minecraft:polished_deepslate",
+        # Kar kaplı dış yürüyüş yolları & yeşil zümrüt şeritler
+        "fill -22 -29 -22 22 -29 -14 minecraft:snow",
+        "fill -22 -29 14 22 -29 22 minecraft:snow",
+        "fill -14 -30 -13 14 -30 -13 minecraft:emerald_block",
+        "fill -14 -30 13 14 -30 13 minecraft:emerald_block",
+        # 5. 4 Görkemli Gotik Obsidyen-Zümrüt Kale Kulesi (burçlu + karlı + parlayan pencereli)
+        *[
+            cmd
+            for (sx, sz) in [(-22, -22), (17, -22), (-22, 17), (17, 17)]
+            for cmd in [
+                f"fill {sx} -29 {sz} {sx+5} -13 {sz+5} minecraft:crying_obsidian hollow",
+                f"fill {sx+1} -28 {sz+1} {sx+4} -14 {sz+4} minecraft:air",
+                f"fill {sx-1} -13 {sz-1} {sx+6} -13 {sz+6} minecraft:polished_deepslate_slab",
+                f"fill {sx+1} -12 {sz+1} {sx+4} -11 {sz+4} minecraft:emerald_block",
+                f"fill {sx+2} -10 {sz+2} {sx+3} -9 {sz+3} minecraft:sea_lantern",
+                f"fill {sx+2} -8 {sz+2} {sx+3} -8 {sz+3} minecraft:snow_block",
+                f"fill {sx+2} -24 {sz} {sx+3} -19 {sz} minecraft:lime_stained_glass",
+                f"fill {sx+2} -24 {sz+5} {sx+3} -19 {sz+5} minecraft:lime_stained_glass",
+            ]
+        ],
+        # Çam ağaçları (kış atmosferi — kale köşeleri)
+        "fill -12 -29 -19 -12 -24 -19 minecraft:spruce_log",
+        "fill -14 -25 -21 -10 -23 -17 minecraft:spruce_leaves",
+        "fill -13 -22 -20 -11 -21 -18 minecraft:spruce_leaves",
+        "setblock -12 -20 -19 minecraft:snow",
+        "fill 12 -29 -19 12 -24 -19 minecraft:spruce_log",
+        "fill 10 -25 -21 14 -23 -17 minecraft:spruce_leaves",
+        "fill 11 -22 -20 13 -21 -18 minecraft:spruce_leaves",
+        "setblock 12 -20 -19 minecraft:snow",
+        "fill -12 -29 19 -12 -24 19 minecraft:spruce_log",
+        "fill -14 -25 17 -10 -23 21 minecraft:spruce_leaves",
+        "fill 12 -29 19 12 -24 19 minecraft:spruce_log",
+        "fill 10 -25 17 14 -23 21 minecraft:spruce_leaves",
+        # 6. Gökyüzünde Süzülen Dev QLineMC Zümrüt Kristali (Y=-12..-5)
+        "setblock 0 -13 0 minecraft:sea_lantern",
+        "fill -1 -12 -1 1 -10 1 minecraft:emerald_block",
+        "setblock 0 -9 0 minecraft:sea_lantern",
+        "setblock 0 -8 0 minecraft:emerald_block",
+        "setblock 0 -14 0 minecraft:emerald_block",
+        # 7. Kemerli Ortaçağ TrapPvP Savaş Köprüsü (X=-2..2, Y=-30, Z=-13..13)
+        "fill -2 -30 -13 2 -30 13 minecraft:stone_bricks",
+        "fill -2 -31 -13 2 -31 -8 minecraft:deepslate_brick_slab[type=top]",
+        "fill -2 -31 8 2 -31 13 minecraft:deepslate_brick_slab[type=top]",
+        # Köprü yan korkulukları + fener direkleri
         "fill -3 -29 -12 -3 -29 12 minecraft:deepslate_brick_wall",
         "fill 3 -29 -12 3 -29 12 minecraft:deepslate_brick_wall",
-        # Köprü ışıklandırma fenerleri
-        "setblock -3 -28 -8 minecraft:lantern",
-        "setblock 3 -28 -8 minecraft:lantern",
-        "setblock -3 -28 0 minecraft:soul_lantern",
-        "setblock 3 -28 0 minecraft:soul_lantern",
-        "setblock -3 -28 8 minecraft:lantern",
-        "setblock 3 -28 8 minecraft:lantern",
-        # 6. GERÇEK ÇALIŞAN PİSTON TUZAĞI (Köprü ortası Z=-2..2)
-        # Yan piston destekleri
+        "fill -3 -28 -9 -3 -26 -9 minecraft:spruce_fence",
+        "fill 3 -28 -9 3 -26 -9 minecraft:spruce_fence",
+        "fill -3 -28 9 -3 -26 9 minecraft:spruce_fence",
+        "fill 3 -28 9 3 -26 9 minecraft:spruce_fence",
+        "setblock -3 -25 -9 minecraft:soul_lantern",
+        "setblock 3 -25 -9 minecraft:soul_lantern",
+        "setblock -3 -25 9 minecraft:soul_lantern",
+        "setblock 3 -25 9 minecraft:soul_lantern",
+        "setblock -3 -28 0 minecraft:lantern",
+        "setblock 3 -28 0 minecraft:lantern",
+        # 8. GERÇEK ÇALIŞAN PİSTON TUZAĞI (Köprü Ortası Z=-1..1) + Yem Sandığı!
         "fill -3 -31 -2 -3 -31 2 minecraft:obsidian",
         "fill 3 -31 -2 3 -31 2 minecraft:obsidian",
-        # Yapışkan pistonlar (ortaya bakan)
         "setblock -2 -30 -1 minecraft:sticky_piston[facing=east]",
         "setblock -2 -30 0 minecraft:sticky_piston[facing=east]",
         "setblock -2 -30 1 minecraft:sticky_piston[facing=east]",
         "setblock 2 -30 -1 minecraft:sticky_piston[facing=west]",
         "setblock 2 -30 0 minecraft:sticky_piston[facing=west]",
         "setblock 2 -30 1 minecraft:sticky_piston[facing=west]",
-        # Kamufle orta zemin (tuzak blokları) + tetikleyici basınç plakası
         "fill -1 -30 -1 1 -30 1 minecraft:mossy_stone_bricks",
         "setblock 0 -29 -2 minecraft:stone_pressure_plate",
         "setblock -2 -29 -2 minecraft:redstone_wire",
@@ -79,43 +120,46 @@ def build_arena(rcon: MinecraftRCON) -> dict:
         "setblock 2 -29 -1 minecraft:redstone_wire",
         "setblock 2 -29 0 minecraft:redstone_wire",
         "setblock 2 -29 1 minecraft:redstone_wire",
-        # 7. Çukur Dibi Ganimet Odası (Y=-58) — lav kenarları, zümrüt vurgusu ve hazine sandıkları
-        "fill -18 -58 -18 18 -58 -15 minecraft:lava",
-        "fill -18 -58 15 18 -58 18 minecraft:lava",
-        "fill -4 -58 -4 4 -58 4 minecraft:emerald_block",
-        "fill -3 -58 -3 3 -58 3 minecraft:polished_deepslate",
-        "setblock -2 -58 -2 minecraft:chest[facing=south]",
-        "setblock 2 -58 -2 minecraft:chest[facing=south]",
-        "setblock -3 -57 -3 minecraft:torch",
-        "setblock 3 -57 -3 minecraft:torch",
-        "setblock -3 -57 3 minecraft:torch",
-        "setblock 3 -57 3 minecraft:torch",
-        # 8. Sahne Figürleri (Netherite Savaşçı vs Tuzakçı)
-        "kill @e[type=minecraft:armor_stand]",
-        'summon minecraft:armor_stand 0 -29 -7 {ShowArms:1b,NoBasePlate:1b,CustomName:\'{"text":"ZenginPvP","color":"gold","bold":true}\',CustomNameVisible:1b,ArmorItems:[{id:"minecraft:netherite_boots",count:1},{id:"minecraft:netherite_leggings",count:1},{id:"minecraft:netherite_chestplate",count:1},{id:"minecraft:netherite_helmet",count:1}],HandItems:[{id:"minecraft:netherite_sword",count:1},{id:"minecraft:totem_of_undying",count:1}]}',
-        'summon minecraft:armor_stand 0 -29 7 {ShowArms:1b,NoBasePlate:1b,Rotation:[180f,0f],CustomName:\'{"text":"TuzakciPRO","color":"green","bold":true}\',CustomNameVisible:1b,ArmorItems:[{id:"minecraft:iron_boots",count:1},{id:"minecraft:iron_leggings",count:1},{id:"minecraft:iron_chestplate",count:1},{id:"minecraft:iron_helmet",count:1}],HandItems:[{id:"minecraft:diamond_pickaxe",count:1},{id:"minecraft:redstone_torch",count:1}]}',
-        # Ganimet odasına parlayan eşyalar
+        # 9. Çukur Dibi Ganimet Tapınağı (Y=-58) — lav hendekleri + zümrüt podyum + sütunlar
+        "fill -19 -58 -19 19 -58 19 minecraft:lava",
+        "fill -8 -58 -8 8 -58 8 minecraft:obsidian",
+        "fill -6 -58 -6 6 -58 6 minecraft:emerald_block",
+        "fill -5 -58 -5 5 -58 5 minecraft:polished_deepslate",
+        # Ganimet tapınağı 4 köşe sütunu + fener
+        "fill -6 -57 -6 -6 -51 -6 minecraft:deepslate_bricks",
+        "setblock -6 -50 -6 minecraft:soul_lantern",
+        "fill 6 -57 -6 6 -51 -6 minecraft:deepslate_bricks",
+        "setblock 6 -50 -6 minecraft:soul_lantern",
+        "fill -6 -57 6 -6 -51 6 minecraft:deepslate_bricks",
+        "setblock -6 -50 6 minecraft:soul_lantern",
+        "fill 6 -57 6 6 -51 6 minecraft:deepslate_bricks",
+        "setblock 6 -50 6 minecraft:soul_lantern",
+        # Hazine sandıkları ve parlayan ganimetler
+        "setblock -3 -57 -3 minecraft:chest[facing=south]",
+        "setblock 3 -57 -3 minecraft:chest[facing=south]",
+        "setblock -3 -57 3 minecraft:chest[facing=north]",
+        "setblock 3 -57 3 minecraft:chest[facing=north]",
+        "kill @e[type=minecraft:item]",
         'summon minecraft:item 0 -57 0 {Item:{id:"minecraft:netherite_chestplate",count:1},PickupDelay:32767,Age:-32768}',
-        'summon minecraft:item 1 -57 0 {Item:{id:"minecraft:totem_of_undying",count:1},PickupDelay:32767,Age:-32768}',
-        'summon minecraft:item -1 -57 1 {Item:{id:"minecraft:enchanted_golden_apple",count:1},PickupDelay:32767,Age:-32768}',
+        'summon minecraft:item 1.5 -57 0 {Item:{id:"minecraft:totem_of_undying",count:1},PickupDelay:32767,Age:-32768}',
+        'summon minecraft:item -1.5 -57 0.5 {Item:{id:"minecraft:enchanted_golden_apple",count:1},PickupDelay:32767,Age:-32768}',
+        'summon minecraft:item 0 -57 1.5 {Item:{id:"minecraft:netherite_sword",count:1},PickupDelay:32767,Age:-32768}',
     ]
 
-    results = []
     for c in cmds:
-        resp = rcon.command(c)
-        results.append({"cmd": c[:60], "resp": resp})
+        rcon.command(c)
     return {
         "ok": True,
-        "commands_executed": len(results),
-        "arena_center": {"x": 0, "y": -29, "z": 0},
-        "spawn": {"x": 0, "y": -29, "z": -14},
+        "arena": "QLineMC Kış Kalesi & TrapPvP Kanyon Arenası v2",
+        "commands_executed": len(cmds),
+        "center": {"x": 0, "y": -29, "z": 0},
     }
 
 
 def main():
     cfg = load_config()
     with MinecraftRCON(cfg["host"], int(cfg["port"]), cfg["password"]) as rcon:
-        res = build_arena(rcon)
+        res = build_winter_citadel_arena(rcon)
     sys.stdout.reconfigure(encoding="utf-8")
     print(json.dumps(res, ensure_ascii=False, indent=2))
 

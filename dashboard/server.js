@@ -539,6 +539,16 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, result);
     }
 
+    if (pathname === "/api/habitat/balance" && req.method === "POST") {
+      const result = await runPython("adaptive_governor.py", ["--apply"], HABITAT_DIR);
+      return sendJson(res, 200, result);
+    }
+
+    if (pathname === "/api/habitat/build-arena" && req.method === "POST") {
+      const result = await runPython("build_trappvp_arena.py", [], CAMERA_DIR);
+      return sendJson(res, 200, result);
+    }
+
     if (pathname === "/api/habitat/launcher" && req.method === "POST") {
       const body = await readBody(req);
       const secPath = path.join(LAUNCHER_DIR, ".launcher_secret");

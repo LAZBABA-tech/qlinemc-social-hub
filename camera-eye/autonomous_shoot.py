@@ -24,7 +24,7 @@ from mc_capture import list_minecraft_windows, record_minecraft
 from rcon_director import MinecraftRCON, load_config
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-ACTOR_SCRIPT = ROOT_DIR / "camera-eye" / "actor_bots" / "trappvp_actors.js"
+ACTOR_SCRIPT = ROOT_DIR / "camera-eye" / "actor_bots" / "pro_actors.js"
 DIRECTOR_SCRIPT = ROOT_DIR / "video-engine" / "ai_director.py"
 DB_PATH = ROOT_DIR / "data" / "db.json"
 PRISM_EXE = Path(r"C:\Users\yusuf\AppData\Local\Programs\PrismLauncher\prismlauncher.exe")
@@ -39,12 +39,20 @@ VK_F1 = 0x70
 VK_ESCAPE = 0x1B
 
 
+HWND_TOPMOST = -1
+HWND_NOTOPMOST = -2
+SWP_NOMOVE = 0x0002
+SWP_NOSIZE = 0x0001
+SWP_SHOWWINDOW = 0x0040
+
+
 def focus_and_hide_hud(hwnd: int) -> None:
     try:
         user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+        # Kayıt boyunca başka pencerelerin (Epic/Discord vb.) altında kalmaması için geçici TOPMOST kilidi
+        user32.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW)
         user32.SetForegroundWindow(hwnd)
         time.sleep(0.6)
-        # Pause ekranı varsa ESC ile çık, sonra F1 ile HUD gizle
         user32.PostMessageW(hwnd, WM_KEYDOWN, VK_F1, 0)
         time.sleep(0.08)
         user32.PostMessageW(hwnd, WM_KEYUP, VK_F1, 0)
@@ -135,6 +143,7 @@ def main():
     parser.add_argument("--actors-only", action="store_true")
     parser.add_argument("--auto-edit", action="store_true")
     parser.add_argument("--close-cam", action="store_true", help="Kayıt bitince otomatik açılan Minecraft penceresini kapat")
+    parser.add_argument("--scenario", default="bridge_trap", choices=["bridge_trap", "pvp_duel", "ambush_3v1"])
     args = parser.parse_args()
 
     cfg = load_config()
@@ -174,19 +183,32 @@ def main():
         rcon.command(f"tp {cam} 7 -23 -6 48 24")
         focus_and_hide_hud(win_info["hwnd"])
 
-        # 2. Aktör botları başlat (ZenginPvP & TuzakciPRO)
-        print("[2/5] Canlı Mineflayer aktör botları (ZenginPvP & TuzakciPRO) sahneye giriyor...", flush=True)
+        # 2. Akıllı Pro Aktör botları başlat (ZenginPvP & TuzakciPRO — strafe, jump-crit, koordinat tetikli!)
+        print(f"[2/5] Akıllı Pro Aktör botları ({args.scenario}) sahneye giriyor...", flush=True)
         actor_proc = subprocess.Popen(
-            ["node", str(ACTOR_SCRIPT), "--host", args.server_host, "--port", str(args.server_port), "--hold", str(args.duration + 6)],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            [
+                "node", str(ACTOR_SCRIPT),
+                "--host", args.server_host,
+                "--port", str(args.server_port),
+                "--scenario", args.scenario,
+                "--hold", str(args.duration + 4),
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
         )
-        time.sleep(4.0)
+        time.sleep(3.2)
         reset_and_equip_actors(rcon)
+        if args.scenario == "ambush_3v1":
+            rcon.command("gamemode survival DestekPvP")
+            rcon.command("tp DestekPvP 2 -29 8 180 0")
+            rcon.command("item replace entity DestekPvP armor.chest with minecraft:diamond_chestplate")
+            rcon.command("item replace entity DestekPvP weapon.mainhand with minecraft:diamond_sword")
 
-        # 3. 9:16 Kayıt + 20-TPS QLineCam Smooth Spline Kamera + Canlı Tuzak Patlatma!
+        # 3. 9:16 Kayıt + 20-TPS QLineCam Smooth Spline Kamera + Koordinat Duyarlı Tuzak Patlatma!
         RAW_DIR.mkdir(parents=True, exist_ok=True)
         raw_out = RAW_DIR / f"auto_mc_trappvp_{int(time.time())}.mp4"
-        print(f"[3/5] Gerçek Shader'lı Minecraft 9:16 kayıt + 20-TPS QLineCam başlıyor ({args.duration} sn)...", flush=True)
+        print(f"[3/5] Gerçek QLineSoft Shader'lı 9:16 kayıt + 20-TPS QLineCam başlıyor ({args.duration} sn)...", flush=True)
 
         rec_result = {}
         rec_err = []
@@ -197,19 +219,32 @@ def main():
             except Exception as exc:
                 rec_err.append(str(exc))
 
-        # Sunucu içi 20 TPS akıcı spline kamera + ZenginPvP Look-At takibini başlat!
-        rcon.command(f"qcam trap close")
+        rcon.command("qcam trap close")
         rcon.command(f"qcam path {cam} trappvp {args.duration} ZenginPvP")
-        time.sleep(0.25)
+        time.sleep(0.2)
 
         t = threading.Thread(target=_do_rec)
         t.start()
 
-        # 4.2. saniyede piston tuzağını QLineCam eklentisiyle patlat!
-        time.sleep(4.2)
-        print("      [ACTION] /qcam trap open -> Piston tuzağı patlatılıyor!", flush=True)
-        rcon.command("qcam trap open")
-        trigger_trap_drop(rcon)
+        # Aktör botun tam tuzağa bastığı EVENT:TRAP_TRIGGER sinyalini dinle!
+        triggered = False
+        wait_deadline = time.time() + min(9.0, args.duration - 4)
+        if actor_proc.stdout:
+            while time.time() < wait_deadline:
+                line = actor_proc.stdout.readline()
+                if not line:
+                    time.sleep(0.05)
+                    continue
+                if "EVENT:TRAP_TRIGGER" in line:
+                    print(f"      [ACTION] Koordinat sinyali alındı ({line.strip()}) -> /qcam trap open!", flush=True)
+                    rcon.command("qcam trap open")
+                    trigger_trap_drop(rcon)
+                    triggered = True
+                    break
+        if not triggered:
+            print("      [ACTION] Zamanlayıcı fallback -> /qcam trap open!", flush=True)
+            rcon.command("qcam trap open")
+            trigger_trap_drop(rcon)
 
         t.join()
         rcon.command(f"qcam stop {cam}")

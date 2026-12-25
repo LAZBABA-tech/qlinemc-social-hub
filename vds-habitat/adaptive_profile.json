@@ -1,0 +1,41 @@
+{
+  "ok": true,
+  "mode": "ULTRA_GPU",
+  "cpus": 12,
+  "memory": {
+    "ram_total_gb": 15.93,
+    "ram_avail_gb": 6.39,
+    "ram_load_pct": 59,
+    "page_avail_gb": 6.83
+  },
+  "hardware": {
+    "gpu_detected": "Radeon RX 580 Series",
+    "vds_gpu_less_detected": false,
+    "mesa_llvmpipe_ready": false,
+    "mesa_dir": "C:\\Users\\yusuf\\.gemini\\antigravity\\scratch\\qlinemc-social-hub\\vds-habitat\\mesa"
+  },
+  "settings": {
+    "render_distance": 12,
+    "fps": 30,
+    "width": 540,
+    "height": 960,
+    "ffmpeg_threads": 2,
+    "mesa_threads": 0,
+    "shader": {
+      "warmth": 1.05,
+      "bloom": 0.24,
+      "saturation": 1.18,
+      "vignette": 0.22
+    },
+    "reason": "Yerel GPU (Radeon RX 580 Series) + 12 CPU + 6.39 GB boş RAM -> ULTRA_GPU profili seçildi."
+  },
+  "evaluated_at": "2026-12-25T15:03:33Z",
+  "cleanup": {
+    "temp_dirs_cleaned": 1,
+    "freed_mb": 0.93
+  },
+  "shader_sync": [
+    "C:\\Users\\yusuf\\.gemini\\antigravity\\scratch\\qlinemc-social-hub\\vds-habitat\\mc-runtime\\shaderpacks\\QLineSoft_v1.0.zip",
+    "C:\\Users\\yusuf\\AppData\\Roaming\\PrismLauncher\\instances\\QLineCam-Studio\\.minecraft\\shaderpacks\\QLineSoft_v1.0.zip"
+  ]
+}
