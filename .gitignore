@@ -24,6 +24,8 @@ assets/raw_captures/*.mp4
 assets/snapshots/*.png
 assets/gameplay/*.mp4
 assets/music/qlinemc_pro_bgm.mp3
+assets/music/qlinemc_trappvp_beat.wav
+assets/sfx/
 vds-habitat/mesa/
 vds-habitat/mc-runtime/
 test-server/paper.jar

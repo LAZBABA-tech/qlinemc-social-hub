@@ -64,6 +64,7 @@ if ((-not $SkipMesa) -and ($isGpuLessVds -or $ForceMesa)) {
     }
     Pop-Location
     python (Join-Path $Root "vds-habitat\launcher\qline_launcher.py") --action build-shader | Out-Null
+    python (Join-Path $Root "video-engine\sfx_pack_manager.py") --action sync | Out-Null
 }
 
 # 4. PaperMC 1.21.4 + ViaVersion + ViaBackwards + QLineCam.jar (20 TPS Kamera Eklentisi)

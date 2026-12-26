@@ -305,6 +305,21 @@ def test_optimization_and_email_matrix():
     return f"BGM 10sn={bgm_ms}ms (NumPy), Gzip OK ({len(raw_gz)}B), Cache hit {h1}->{h2}, 15-kanal mail CSV OK"
 
 
+def test_sfx_pack_and_pro_editor():
+    sys.path.insert(0, str(ROOT / "video-engine"))
+    from sfx_pack_manager import ensure_sfx_packs
+    info = ensure_sfx_packs(force=False)
+    if info["viral_sfx_count"] < 12:
+        raise AssertionError(f"CC0 Viral SFX paketi eksik: {info['viral_sfx_count']}")
+    if info["music_tracks_count"] < 1:
+        raise AssertionError("Müzik paketi eksik")
+    ai_src = (ROOT / "video-engine" / "ai_director.py").read_text(encoding="utf-8")
+    for token in ("xfade", "sidechaincompress", "shake_impact", "build_sfx_track"):
+        if token not in ai_src:
+            raise AssertionError(f"ai_director.py içinde {token} eksik")
+    return f"{info['viral_sfx_count']} CC0 Viral SFX + {info['minecraft_sfx_count']} MC SFX + {info['music_tracks_count']} BGM + xfade/sidechain OK"
+
+
 def main():
     check("1. Python Video/AI Paketleri", test_python_packages)
     check("2. QLineSoft v1.0 GLSL Shader Paketi", test_shader_package)
@@ -320,6 +335,7 @@ def main():
     check("12. 360° Akıllı Bot & Çoklu Bölge LOS", test_smart_bots_and_all_zones_los)
     check("13. Şifreli Panel Girişi & Port 3221", test_password_gate_and_port_3221)
     check("14. Optimizasyon (Gzip/Cache/BGM) & Mail Matrisi", test_optimization_and_email_matrix)
+    check("15. CC0+MC SFX Paketi & Pro Viral Kurgu Motoru", test_sfx_pack_and_pro_editor)
 
     passed = sum(1 for r in RESULTS if r["status"] == "PASS")
     failed = sum(1 for r in RESULTS if r["status"] == "FAIL")
