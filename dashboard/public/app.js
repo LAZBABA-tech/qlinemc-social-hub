@@ -68,6 +68,10 @@ function switchTab(tab) {
   const [title, sub] = TAB_TITLES[tab] || ["QLineMC Social Hub", ""];
   document.getElementById("pageTitle").textContent = title;
   document.getElementById("pageSubtitle").textContent = sub;
+  if (tab === "eye" && !window.__eyeLoadedOnce) {
+    window.__eyeLoadedOnce = true;
+    loadEyeStatus();
+  }
 }
 
 async function loadState() {
@@ -80,7 +84,7 @@ async function loadState() {
   state.db = data.db;
   state.system = data.system;
   renderAll();
-  loadEyeStatus();
+  if (state.activeTab === "eye") loadEyeStatus();
   loadHabitatStatus();
   loadAutopilotStatus();
   loadMapAdapter();
@@ -112,12 +116,13 @@ async function loadHabitatStatus() {
     const d = await res.json();
     const l = d.launcher || {};
     const hw = l.hardware || {};
+    const opt = d.optimization || {};
     document.getElementById("habitatKpis").innerHTML = `
       <div class="kpi"><div class="kpi-label">Sunucu / Makine</div><div class="kpi-val" style="font-size:19px">${escapeHtml(d.hostname || "VDS")}</div><div class="kpi-sub">${d.cpus || 0} CPU • ${escapeHtml(d.os || "")}</div></div>
       <div class="kpi"><div class="kpi-label">Bellek (RAM)</div><div class="kpi-val">${d.ramUsedGB} / ${d.ramTotalGB} GB</div><div class="kpi-sub">Kullanım: %${d.ramPct}</div></div>
       <div class="kpi"><div class="kpi-label">Ekran Kartı / VDS Modu</div><div class="kpi-val" style="font-size:16px">${hw.vds_gpu_less_detected ? "GPU'suz VDS" : "Yerel GPU"}</div><div class="kpi-sub">Mesa3D: ${hw.mesa_llvmpipe_ready ? "HAZIR" : "VDS Scriptle Kurulur"}</div></div>
       <div class="kpi"><div class="kpi-label">Özel Shader</div><div class="kpi-val" style="font-size:20px">${escapeHtml(l.shader_name || "QLineSoft v1.0")}</div><div class="kpi-sub">${l.shader_zip_ready ? "Paket Hazır & Kilitli" : "Derlenmeyi Bekliyor"}</div></div>
-      <div class="kpi"><div class="kpi-label">Kod Kilitli Launcher</div><div class="kpi-val" style="font-size:20px">${l.runtime_state?.running ? "ÇALIŞIYOR" : "BEKLEMEDE"}</div><div class="kpi-sub">Token: ${escapeHtml(l.token_fingerprint || "-")}</div></div>
+      <div class="kpi"><div class="kpi-label">Performans Motoru</div><div class="kpi-val" style="font-size:18px">${opt.gzipEnabled ? "Gzip + Cache" : "Standart"}</div><div class="kpi-sub">Önbellek İsabet: ${opt.cacheHits || 0} • Atomik IO</div></div>
     `;
     const shSel = document.getElementById("shaderSelect");
     const availSh = l.available_shaders || [];
@@ -1031,6 +1036,52 @@ document.getElementById("btnAutoBalance").addEventListener("click", async () => 
     document.getElementById("shaderStatus").textContent = d.settings?.reason || "Ortam dengelendi!";
     loadHabitatStatus();
   }
+});
+
+document.getElementById("btnOptimizeSystem")?.addEventListener("click", async () => {
+  toast("⚡ RAM, önbellek ve eski medya dosyaları optimize ediliyor...");
+  const res = await fetch("/api/habitat/optimize", { method: "POST" });
+  const d = await res.json();
+  if (res.ok) {
+    const cl = d.governor?.cleanup || {};
+    toast(`✓ Optimizasyon bitti! ${cl.freed_mb || 0} MB temizlendi • Boş disk: ${cl.disk_free_gb || "?"} GB`);
+    document.getElementById("shaderStatus").textContent = `✓ Sistem Optimize Edildi (${d.governor?.mode}): ${cl.temp_dirs_cleaned || 0} geçici klasör, ${cl.stale_media_pruned || 0} eski ham klip temizlendi (${cl.freed_mb || 0} MB).`;
+    loadHabitatStatus();
+  }
+});
+
+document.getElementById("btnGenEmails")?.addEventListener("click", async () => {
+  const mode = document.getElementById("emMode").value;
+  const granularity = document.getElementById("emGranularity").value;
+  const domOrMail = document.getElementById("emDomain").value.trim();
+  const forwardTo = document.getElementById("emForwardTo").value.trim();
+  const st = document.getElementById("emGenStatus");
+  st.textContent = "⏳ 15 kanala e-posta adresleri atanıyor...";
+  try {
+    const res = await fetch("/api/channels/generate-emails", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode,
+        granularity,
+        domain: mode === "domain_alias" ? domOrMail : "qlinemc.net",
+        baseEmail: mode === "gmail_plus" ? domOrMail : forwardTo,
+        forwardTo: forwardTo || (mode === "gmail_plus" ? domOrMail : ""),
+      }),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || "E-posta atama hatası");
+    st.textContent = `✓ ${d.count} kanala e-posta atandı! (${d.generated.slice(0, 3).map((x) => x.email).join(", ")} ...) — Cloudflare/cPanel CSV indirebilirsin.`;
+    toast(`✓ 15 kanala e-posta matrisi atandı!`);
+    await loadState();
+  } catch (err) {
+    st.textContent = `Hata: ${err.message}`;
+  }
+});
+
+document.getElementById("btnCopyMailList")?.addEventListener("click", () => {
+  const lines = (state.db?.channels || []).map((c) => `${c.platform.padEnd(10)} | ${c.handle.padEnd(20)} | ${c.ownerEmail || "(boş)"}`);
+  copyText(lines.join("\n"), "15 kanal e-posta listesi kopyalandı");
 });
 
 document.getElementById("btnBuildArena").addEventListener("click", async () => {

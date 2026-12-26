@@ -9,6 +9,8 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const zlib = require("zlib");
+const os = require("os");
 const { spawn } = require("child_process");
 
 const ROOT_DIR = path.resolve(__dirname, "..");
@@ -137,17 +139,66 @@ function readDb() {
   return JSON.parse(fs.readFileSync(DB_PATH, "utf-8"));
 }
 
-function writeDb(data) {
-  fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2), "utf-8");
+function writeJsonAtomic(filePath, data) {
+  const tmpPath = `${filePath}.tmp.${process.pid}.${Date.now()}`;
+  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), "utf-8");
+  fs.renameSync(tmpPath, filePath);
 }
 
-function sendJson(res, status, obj) {
-  const body = JSON.stringify(obj, null, 2);
+function writeDb(data) {
+  writeJsonAtomic(DB_PATH, data);
+  invalidateCache();
+}
+
+// Akıllı TTL Bellek Önbelleği (15sn telemetride gereksiz Python süreç açılımını engeller)
+const apiCache = new Map();
+const cacheStats = { hits: 0, misses: 0 };
+
+function getCached(key) {
+  const entry = apiCache.get(key);
+  if (entry && entry.exp > Date.now()) {
+    cacheStats.hits += 1;
+    return entry.val;
+  }
+  if (entry) apiCache.delete(key);
+  cacheStats.misses += 1;
+  return null;
+}
+
+function setCached(key, val, ttlMs) {
+  apiCache.set(key, { val, exp: Date.now() + ttlMs });
+}
+
+function invalidateCache(prefix = "") {
+  if (!prefix) {
+    apiCache.clear();
+    return;
+  }
+  for (const k of apiCache.keys()) {
+    if (k.startsWith(prefix)) apiCache.delete(k);
+  }
+}
+
+function sendJson(res, status, obj, req = null) {
+  const raw = Buffer.from(JSON.stringify(obj, null, 2), "utf-8");
+  const acceptEnc = String(req?.headers?.["accept-encoding"] || "");
+  if (raw.length > 1024 && acceptEnc.includes("gzip")) {
+    const gz = zlib.gzipSync(raw, { level: 6 });
+    res.writeHead(status, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Encoding": "gzip",
+      "Vary": "Accept-Encoding",
+      "Cache-Control": "no-store",
+      "Content-Length": gz.length,
+    });
+    return res.end(gz);
+  }
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
+    "Content-Length": raw.length,
   });
-  res.end(body);
+  res.end(raw);
 }
 
 function readBody(req) {
@@ -353,7 +404,83 @@ const server = http.createServer(async (req, res) => {
 
     // API endpoints
     if (pathname === "/api/state" && req.method === "GET") {
-      return sendJson(res, 200, { db: readDb(), system: getSystemInfo() });
+      return sendJson(res, 200, { db: readDb(), system: getSystemInfo() }, req);
+    }
+
+    // === 15-KANAL E-POSTA & ALİAS MATRİSİ OLUŞTURUCU (Cloudflare / cPanel / Gmail +Alias) ===
+    if (pathname === "/api/channels/generate-emails" && req.method === "POST") {
+      const body = await readBody(req);
+      const mode = body.mode === "gmail_plus" ? "gmail_plus" : "domain_alias";
+      const granularity = body.granularity === "per_pillar" ? "per_pillar" : "per_channel";
+      const domain = String(body.domain || "qlinemc.net")
+        .trim()
+        .toLowerCase()
+        .replace(/^https?:\/\//, "")
+        .replace(/^@/, "")
+        .replace(/[^a-z0-9.-]/g, "") || "qlinemc.net";
+      const baseEmail = String(body.baseEmail || "").trim().toLowerCase();
+      const forwardTo = String(body.forwardTo || baseEmail || "").trim().toLowerCase();
+
+      if (mode === "gmail_plus" && (!baseEmail || !baseEmail.includes("@"))) {
+        return sendJson(res, 400, { error: "Gmail +Alias modu için geçerli bir ana e-posta adresi (örn: adiniz@gmail.com) girin." }, req);
+      }
+
+      const [gUser, gDom] = baseEmail.includes("@") ? baseEmail.split("@") : ["qlinemc", "gmail.com"];
+      const platSlug = { TikTok: "tt", Instagram: "ig", YouTube: "yt" };
+      const pillarSlug = { main: "resmi", trappvp: "trappvp", pvp: "pvp", stories: "hikaye", guides: "rehber" };
+
+      const db = readDb();
+      const generated = [];
+      db.channels.forEach((ch, idx) => {
+        const pSlug = pillarSlug[ch.pillarId] || ch.pillarId || `grup${idx + 1}`;
+        const pl = platSlug[ch.platform] || "medya";
+        let email = "";
+        if (mode === "domain_alias") {
+          email = granularity === "per_pillar" ? `${pSlug}@${domain}` : `${pSlug}.${pl}@${domain}`;
+        } else {
+          const tag = granularity === "per_pillar" ? `qline.${pSlug}` : `qline.${pSlug}.${pl}`;
+          email = `${gUser}+${tag}@${gDom}`;
+        }
+        ch.ownerEmail = email;
+        ch.credentialRef = ch.credentialRef || `Vault / QLineMC-${String(idx + 1).padStart(2, "0")}`;
+        generated.push({
+          id: ch.id,
+          platform: ch.platform,
+          handle: ch.handle,
+          email,
+          forwardTo: forwardTo || "(Ana gelen kutunuz)",
+          credentialRef: ch.credentialRef,
+        });
+      });
+
+      db.emailMatrixConfig = {
+        mode,
+        granularity,
+        domain,
+        forwardTo,
+        updatedAt: new Date().toISOString(),
+      };
+      writeDb(db);
+      return sendJson(res, 200, { ok: true, count: generated.length, mode, domain, forwardTo, generated }, req);
+    }
+
+    if (pathname === "/api/channels/export-mail-routing" && req.method === "GET") {
+      const db = readDb();
+      const fwd = db.emailMatrixConfig?.forwardTo || "ana-epostaniz@gmail.com";
+      const header = ["Kanal_ID", "Platform", "Handle", "Olusturulan_Eposta", "Yonlendirme_Hedefi", "Kasa_Ref", "Durum"];
+      const seen = new Set();
+      const rows = [];
+      for (const c of db.channels) {
+        const em = c.ownerEmail || "";
+        rows.push([c.id, c.platform, c.handle, em, fwd, c.credentialRef || "", seen.has(em) ? "Ortak Alias" : "Benzersiz"].map(csvEscape).join(","));
+        if (em) seen.add(em);
+      }
+      const csv = "\uFEFF" + [header.map(csvEscape).join(","), ...rows].join("\n");
+      res.writeHead(200, {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="qlinemc-mail-routing.csv"',
+      });
+      return res.end(csv);
     }
 
     if (pathname === "/api/export-csv" && req.method === "GET") {
@@ -646,26 +773,47 @@ const server = http.createServer(async (req, res) => {
 
     // === YAŞAM ALANI (VDS CORE), QLINESOFT SHADER & KOD KİLİTLİ LAUNCHER API ===
     if (pathname === "/api/habitat/status" && req.method === "GET") {
-      const os = require("os");
-      let launcher = {};
-      try {
-        launcher = await runPython("qline_launcher.py", ["--action", "status"], LAUNCHER_DIR);
-      } catch (e) {
-        launcher = { ok: false, error: e.message };
+      const fresh = parsed.searchParams.get("fresh") === "1";
+      let launcher = fresh ? null : getCached("habitat:launcher");
+      if (!launcher) {
+        try {
+          launcher = await runPython("qline_launcher.py", ["--action", "status"], LAUNCHER_DIR);
+          setCached("habitat:launcher", launcher, 15000);
+        } catch (e) {
+          launcher = { ok: false, error: e.message };
+        }
       }
       const totalMem = os.totalmem();
       const freeMem = os.freemem();
-      return sendJson(res, 200, {
-        os: `${os.type()} ${os.release()} (${os.arch()})`,
-        hostname: os.hostname(),
-        cpus: os.cpus().length,
-        ramTotalGB: Number((totalMem / 1024 ** 3).toFixed(1)),
-        ramUsedGB: Number(((totalMem - freeMem) / 1024 ** 3).toFixed(1)),
-        ramPct: Math.round(((totalMem - freeMem) / totalMem) * 100),
-        uptimeMin: Math.round(os.uptime() / 60),
-        vdsScriptPath: path.join(HABITAT_DIR, "setup-vds-windows-server.ps1"),
-        launcher,
-      });
+      return sendJson(
+        res,
+        200,
+        {
+          os: `${os.type()} ${os.release()} (${os.arch()})`,
+          hostname: os.hostname(),
+          cpus: os.cpus().length,
+          ramTotalGB: Number((totalMem / 1024 ** 3).toFixed(1)),
+          ramUsedGB: Number(((totalMem - freeMem) / 1024 ** 3).toFixed(1)),
+          ramPct: Math.round(((totalMem - freeMem) / totalMem) * 100),
+          uptimeMin: Math.round(os.uptime() / 60),
+          vdsScriptPath: path.join(HABITAT_DIR, "setup-vds-windows-server.ps1"),
+          optimization: {
+            gzipEnabled: true,
+            etagEnabled: true,
+            atomicJson: true,
+            cacheHits: cacheStats.hits,
+            cacheMisses: cacheStats.misses,
+          },
+          launcher,
+        },
+        req
+      );
+    }
+
+    if (pathname === "/api/habitat/optimize" && req.method === "POST") {
+      invalidateCache();
+      const gov = await runPython("adaptive_governor.py", ["--apply", "--prune-raw"], HABITAT_DIR);
+      return sendJson(res, 200, { ok: true, governor: gov, cacheStats }, req);
     }
 
     if (pathname === "/api/habitat/set-shader" && req.method === "POST") {
@@ -677,7 +825,8 @@ const server = http.createServer(async (req, res) => {
         ["--action", "set-shader", "--token", token, "--shader", String(body.shader || "")],
         LAUNCHER_DIR
       );
-      return sendJson(res, 200, result);
+      invalidateCache("habitat:");
+      return sendJson(res, 200, result, req);
     }
 
     if (pathname === "/api/habitat/shader" && req.method === "POST") {
@@ -693,12 +842,13 @@ const server = http.createServer(async (req, res) => {
         "--vignette", String(body.vignette ?? 0.24),
       ];
       const result = await runPython("qline_launcher.py", args, LAUNCHER_DIR);
-      return sendJson(res, 200, result);
+      invalidateCache("habitat:");
+      return sendJson(res, 200, result, req);
     }
 
     if (pathname === "/api/autopilot" && req.method === "GET") {
       const ap = path.join(ROOT_DIR, "data", "autopilot.json");
-      return sendJson(res, 200, fs.existsSync(ap) ? JSON.parse(fs.readFileSync(ap, "utf-8")) : { enabled: false, notifications: [] });
+      return sendJson(res, 200, fs.existsSync(ap) ? JSON.parse(fs.readFileSync(ap, "utf-8")) : { enabled: false, notifications: [] }, req);
     }
 
     if (pathname === "/api/autopilot/config" && req.method === "POST") {
@@ -715,8 +865,8 @@ const server = http.createServer(async (req, res) => {
         scheduleHours: hours.length ? hours : [12, 17, 21],
         discordWebhookUrl: String(body.discordWebhookUrl ?? cur.discordWebhookUrl ?? "").trim(),
       };
-      fs.writeFileSync(ap, JSON.stringify(next, null, 2), "utf-8");
-      return sendJson(res, 200, { ok: true, autopilot: next });
+      writeJsonAtomic(ap, next);
+      return sendJson(res, 200, { ok: true, autopilot: next }, req);
     }
 
     if (pathname === "/api/autopilot/test-notify" && req.method === "POST") {
@@ -764,10 +914,15 @@ const server = http.createServer(async (req, res) => {
 
     // === CANLI GÖZ, RCON KAMERA & AI YÖNETMEN API ===
     if (pathname === "/api/eye/status" && req.method === "GET") {
-      let winInfo = { windows: [], selected: "" };
-      try {
-        winInfo = await runPython("mc_capture.py", ["--action", "windows"], CAMERA_DIR);
-      } catch {}
+      const fresh = parsed.searchParams.get("fresh") === "1";
+      let winInfo = fresh ? null : getCached("eye:windows");
+      if (!winInfo) {
+        winInfo = { windows: [], selected: "" };
+        try {
+          winInfo = await runPython("mc_capture.py", ["--action", "windows"], CAMERA_DIR);
+          setCached("eye:windows", winInfo, 10000);
+        } catch {}
+      }
       const rawClips = fs
         .readdirSync(RAW_DIR)
         .filter((f) => /\.(mp4|mov|mkv)$/i.test(f))
@@ -888,8 +1043,13 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === "/api/map-adapter/summary" && req.method === "GET") {
-      const result = await runPython("map_adapter.py", ["--action", "summary"], CAMERA_DIR);
-      return sendJson(res, 200, result);
+      const fresh = parsed.searchParams.get("fresh") === "1";
+      let result = fresh ? null : getCached("map:summary");
+      if (!result) {
+        result = await runPython("map_adapter.py", ["--action", "summary"], CAMERA_DIR);
+        setCached("map:summary", result, 20000);
+      }
+      return sendJson(res, 200, result, req);
     }
 
     if (pathname === "/api/map-adapter/scan" && req.method === "POST") {
@@ -904,7 +1064,8 @@ const server = http.createServer(async (req, res) => {
         ["--action", "scan", "--host", host, "--port", port, "--zone", zone, "--radius", radius],
         CAMERA_DIR
       );
-      return sendJson(res, 200, result);
+      invalidateCache("map:");
+      return sendJson(res, 200, result, req);
     }
 
     if (pathname === "/api/map-adapter/scan-all-studio" && req.method === "POST") {
@@ -915,19 +1076,21 @@ const server = http.createServer(async (req, res) => {
         ["--action", "scan-all-studio", "--host", host, "--port", "25565"],
         CAMERA_DIR
       );
-      return sendJson(res, 200, result);
+      invalidateCache("map:");
+      return sendJson(res, 200, result, req);
     }
 
     if (pathname === "/api/map-adapter/set-active" && req.method === "POST") {
       const body = await readBody(req);
       const tp = path.join(ROOT_DIR, "data", "terrain_profiles.json");
-      if (!fs.existsSync(tp)) return sendJson(res, 404, { error: "Henüz harita profili yok." });
+      if (!fs.existsSync(tp)) return sendJson(res, 404, { error: "Henüz harita profili yok." }, req);
       const store = JSON.parse(fs.readFileSync(tp, "utf-8"));
       const zone = String(body.zone || "");
-      if (!store.zones?.[zone]) return sendJson(res, 404, { error: "Bölge bulunamadı." });
+      if (!store.zones?.[zone]) return sendJson(res, 404, { error: "Bölge bulunamadı." }, req);
       store.active_zone = zone;
-      fs.writeFileSync(tp, JSON.stringify(store, null, 2), "utf-8");
-      return sendJson(res, 200, { ok: true, active_zone: zone });
+      writeJsonAtomic(tp, store);
+      invalidateCache("map:");
+      return sendJson(res, 200, { ok: true, active_zone: zone }, req);
     }
 
     if (pathname === "/api/eye/scan-terrain" && req.method === "POST") {
@@ -1023,15 +1186,42 @@ const server = http.createServer(async (req, res) => {
       return fs.createReadStream(snapPath).pipe(res);
     }
 
-    // Statik ön yüz dosyaları
+    // Statik ön yüz dosyaları (ETag + 304 Not Modified + Gzip sıkıştırma)
     const relPath = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
     const filePath = path.resolve(PUBLIC_DIR, relPath);
     if (!filePath.startsWith(PUBLIC_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
       res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
       return res.end("404 Not Found");
     }
+    const stat = fs.statSync(filePath);
     const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, { "Content-Type": MIME[ext] || "application/octet-stream" });
+    const etag = `W/"${stat.size}-${Math.floor(stat.mtimeMs)}"`;
+    const isMedia = ext === ".png" || ext === ".jpg" || ext === ".svg";
+    const cacheCtrl = isMedia ? "public, max-age=86400" : "no-cache";
+    if (req.headers["if-none-match"] === etag) {
+      res.writeHead(304, { ETag: etag, "Cache-Control": cacheCtrl });
+      return res.end();
+    }
+    const compressible = ext === ".html" || ext === ".css" || ext === ".js" || ext === ".json" || ext === ".svg";
+    const acceptEnc = String(req.headers["accept-encoding"] || "");
+    if (compressible && stat.size > 1024 && acceptEnc.includes("gzip")) {
+      const gz = zlib.gzipSync(fs.readFileSync(filePath), { level: 6 });
+      res.writeHead(200, {
+        "Content-Type": MIME[ext] || "application/octet-stream",
+        "Content-Encoding": "gzip",
+        "Vary": "Accept-Encoding",
+        "ETag": etag,
+        "Cache-Control": cacheCtrl,
+        "Content-Length": gz.length,
+      });
+      return res.end(gz);
+    }
+    res.writeHead(200, {
+      "Content-Type": MIME[ext] || "application/octet-stream",
+      "ETag": etag,
+      "Cache-Control": cacheCtrl,
+      "Content-Length": stat.size,
+    });
     fs.createReadStream(filePath).pipe(res);
   } catch (err) {
     sendJson(res, 500, { error: err.message || "Sunucu hatası" });

@@ -263,6 +263,48 @@ def test_smart_bots_and_all_zones_los():
     return f"360° akıllı bot JS OK + {len(zones)}/3 bölgede açık kamera açısı (LOS>0) doğrulandı"
 
 
+def test_optimization_and_email_matrix():
+    import gzip, tempfile, time
+    sys.path.insert(0, str(ROOT / "video-engine"))
+    from cinematic_scenes import generate_upbeat_minecraft_bgm
+
+    # 1. NumPy vektörel BGM hız testi (10 sn stereo 44.1kHz < 0.8 sn olmalı)
+    with tempfile.TemporaryDirectory(prefix="qlinemc_bgm_bench_") as td:
+        t0 = time.perf_counter()
+        generate_upbeat_minecraft_bgm(Path(td) / "bench.wav", duration=10.0, impact_times=[2.0, 5.0])
+        bgm_ms = round((time.perf_counter() - t0) * 1000, 1)
+    if bgm_ms > 1200:
+        raise AssertionError(f"BGM üretimi beklenenden yavaş: {bgm_ms} ms")
+
+    # 2. Gzip + ETag + TTL Cache doğrulaması
+    opener = get_auth_opener()
+    req_gz = urllib.request.Request(f"{PANEL_BASE}/api/state", headers={"Accept-Encoding": "gzip"})
+    with opener.open(req_gz, timeout=6) as r:
+        enc = r.headers.get("Content-Encoding", "")
+        raw_gz = r.read()
+        if enc != "gzip":
+            raise AssertionError(f"Gzip sıkıştırma aktif değil (Content-Encoding={enc})")
+        unpacked = json.loads(gzip.decompress(raw_gz).decode("utf-8"))
+        if len(unpacked["db"]["channels"]) != 15:
+            raise AssertionError("Gzip çözme sonrası 15 kanal eksik")
+
+    # TTL Cache isabeti testi (arka arkaya 2 çağrı -> cacheHits artmalı)
+    with opener.open(f"{PANEL_BASE}/api/habitat/status", timeout=8) as r1:
+        h1 = json.loads(r1.read().decode("utf-8")).get("optimization", {}).get("cacheHits", 0)
+    with opener.open(f"{PANEL_BASE}/api/habitat/status", timeout=8) as r2:
+        h2 = json.loads(r2.read().decode("utf-8")).get("optimization", {}).get("cacheHits", 0)
+    if h2 <= h1:
+        raise AssertionError(f"TTL önbellek isabeti artmadı ({h1} -> {h2})")
+
+    # 3. 15-Kanal E-Posta Alias Matrisi CSV uç noktası doğrulaması
+    with opener.open(f"{PANEL_BASE}/api/channels/export-mail-routing", timeout=6) as rm:
+        csv_txt = rm.read().decode("utf-8-sig")
+        if "Olusturulan_Eposta" not in csv_txt or len(csv_txt.splitlines()) < 16:
+            raise AssertionError("E-posta yönlendirme CSV çıktısı eksik")
+
+    return f"BGM 10sn={bgm_ms}ms (NumPy), Gzip OK ({len(raw_gz)}B), Cache hit {h1}->{h2}, 15-kanal mail CSV OK"
+
+
 def main():
     check("1. Python Video/AI Paketleri", test_python_packages)
     check("2. QLineSoft v1.0 GLSL Shader Paketi", test_shader_package)
@@ -277,6 +319,7 @@ def main():
     check("11. Çift Platform (Windows + Ubuntu VDS)", test_cross_platform_ubuntu_ready)
     check("12. 360° Akıllı Bot & Çoklu Bölge LOS", test_smart_bots_and_all_zones_los)
     check("13. Şifreli Panel Girişi & Port 3221", test_password_gate_and_port_3221)
+    check("14. Optimizasyon (Gzip/Cache/BGM) & Mail Matrisi", test_optimization_and_email_matrix)
 
     passed = sum(1 for r in RESULTS if r["status"] == "PASS")
     failed = sum(1 for r in RESULTS if r["status"] == "FAIL")

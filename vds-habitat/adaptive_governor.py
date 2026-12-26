@@ -74,10 +74,11 @@ def get_memory_stats() -> dict:
     }
 
 
-def cleanup_temp_files() -> dict:
+def cleanup_temp_files(prune_raw: bool = False, keep_raw: int = 8) -> dict:
     tmp_root = Path(tempfile.gettempdir())
     removed = 0
     freed_mb = 0.0
+    raw_pruned = 0
     for item in tmp_root.glob("qlinemc_*"):
         try:
             if item.is_dir():
@@ -87,7 +88,34 @@ def cleanup_temp_files() -> dict:
                 freed_mb += size / (1024 * 1024)
         except Exception:
             pass
-    return {"temp_dirs_cleaned": removed, "freed_mb": round(freed_mb, 2)}
+    if prune_raw:
+        raw_dir = ROOT_DIR / "assets" / "raw_captures"
+        if raw_dir.exists():
+            raws = sorted(raw_dir.glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)
+            for old_f in raws[keep_raw:]:
+                try:
+                    freed_mb += old_f.stat().st_size / (1024 * 1024)
+                    old_f.unlink(missing_ok=True)
+                    raw_pruned += 1
+                except Exception:
+                    pass
+        snap_dir = ROOT_DIR / "assets" / "snapshots"
+        if snap_dir.exists():
+            snaps = sorted(snap_dir.glob("*.png"), key=lambda p: p.stat().st_mtime, reverse=True)
+            for old_s in snaps[15:]:
+                try:
+                    freed_mb += old_s.stat().st_size / (1024 * 1024)
+                    old_s.unlink(missing_ok=True)
+                    raw_pruned += 1
+                except Exception:
+                    pass
+    disk = shutil.disk_usage(ROOT_DIR)
+    return {
+        "temp_dirs_cleaned": removed,
+        "stale_media_pruned": raw_pruned,
+        "freed_mb": round(freed_mb, 2),
+        "disk_free_gb": round(disk.free / (1024 ** 3), 2),
+    }
 
 
 def decide_profile() -> dict:
@@ -143,7 +171,7 @@ def decide_profile() -> dict:
     }
 
 
-def apply_profile(profile: dict) -> dict:
+def apply_profile(profile: dict, prune_raw: bool = False) -> dict:
     s = profile["settings"]
     sh = s["shader"]
 
@@ -166,8 +194,8 @@ def apply_profile(profile: dict) -> dict:
         kv["overrideHeight"] = str(s["height"])
         MC_OPTIONS.write_text("\n".join(f"{k}:{v}" for k, v in kv.items()) + "\n", encoding="utf-8")
 
-    # 3. Geçici klasör temizliği
-    cleaned = cleanup_temp_files()
+    # 3. Geçici klasör & eski ham klip temizliği
+    cleaned = cleanup_temp_files(prune_raw=prune_raw)
     profile["cleanup"] = cleaned
     profile["shader_sync"] = shader_res.get("synced", [])
     PROFILE_PATH.write_text(json.dumps(profile, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -177,11 +205,12 @@ def apply_profile(profile: dict) -> dict:
 def main():
     parser = argparse.ArgumentParser(description="QLineMC Adaptif Ortam Dengeleyici")
     parser.add_argument("--apply", action="store_true", help="Seçilen profili shader ve istemciye uygula")
+    parser.add_argument("--prune-raw", action="store_true", help="Eski ham klipleri (son 8 hariç) ve eski snapshotları temizle")
     args = parser.parse_args()
 
     prof = decide_profile()
     if args.apply:
-        prof = apply_profile(prof)
+        prof = apply_profile(prof, prune_raw=args.prune_raw)
 
     sys.stdout.reconfigure(encoding="utf-8")
     print(json.dumps(prof, ensure_ascii=False, indent=2))

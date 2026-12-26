@@ -94,6 +94,7 @@
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap" id="habitatPills">
             <button class="btn btn-primary btn-sm" id="btnAutoBalance">⚖️ Ortamı Dengele (Oto-Adaptif)</button>
+            <button class="btn btn-ghost btn-sm" id="btnOptimizeSystem">⚡ Sistemi Optimize Et (RAM + Disk)</button>
             <button class="btn btn-gold btn-sm" id="btnBuildArena">🏔️ Yeni Kış Kalesi Arazisini Kur</button>
           </div>
         </div>
@@ -319,6 +320,46 @@
 
       <!-- TAB 2: 15 KANAL YÖNETİMİ -->
       <section class="tab-panel" id="tab-channels">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>📧 15-Kanal Kurumsal E-Posta & Alias Oluşturucu (Sıfır CAPTCHA • Tek Gelen Kutusu)</h3>
+              <p class="muted">Botla Gmail/Outlook açmak CAPTCHA & telefon engeline takılır. Bunun yerine kendi alan adınla (<strong>@qlinemc.net</strong> — <em>Cloudflare Email Routing</em> ücretsiz!) veya mevcut tek Gmail'inle 15 kanala benzersiz adres atayıp tüm doğrulama maillerini tek kutuda topla.</p>
+            </div>
+            <span class="badge badge-emerald">15 Adres → 1 Kutu</span>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label>E-Posta Üretim Yöntemi</label>
+              <select id="emMode" class="select">
+                <option value="domain_alias">Özel Domain Alias (@qlinemc.net — Cloudflare / cPanel • Önerilen)</option>
+                <option value="gmail_plus">Tek Gmail +Alias (adiniz+qline.resmi.tt@gmail.com)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Adres Dağılımı</label>
+              <select id="emGranularity" class="select">
+                <option value="per_channel">15 Benzersiz Adres (Her kanal ayrı: resmi.tt@, trappvp.ig@...)</option>
+                <option value="per_pillar">5 Konsept Adresi (Her 3 platform ortak: resmi@, trappvp@...)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Domain (veya Gmail +Alias için ana Gmail)</label>
+              <input id="emDomain" class="input" value="qlinemc.net" placeholder="qlinemc.net veya ornek@gmail.com" />
+            </div>
+            <div class="field">
+              <label>Tüm Maillerin Yönlendirileceği Gerçek E-Postan</label>
+              <input id="emForwardTo" class="input" placeholder="senin-gercek-mailin@gmail.com" />
+            </div>
+            <div class="field col-2 studio-actions-row">
+              <button class="btn btn-primary btn-sm" id="btnGenEmails">✨ 15 Kanala E-Postaları Otomatik Ata</button>
+              <a class="btn btn-gold btn-sm" href="/api/channels/export-mail-routing" target="_blank">📥 Cloudflare / cPanel Yönlendirme CSV İndir</a>
+              <button class="btn btn-ghost btn-sm" id="btnCopyMailList">📋 15 E-Posta Listesini Kopyala</button>
+            </div>
+          </div>
+          <div class="status-bar" id="emGenStatus">Hazır: Domain veya ana e-postanı yazıp "15 Kanala E-Postaları Otomatik Ata" butonuna tıkla.</div>
+        </div>
+
         <div class="toolbar">
           <input type="text" id="chSearch" class="input" placeholder="Kanal adı, @handle, e-posta veya not ara..." />
           <select id="chFilterPlatform" class="select">
