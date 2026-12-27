@@ -17,15 +17,19 @@ cd qlinemc-social-hub
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -AutoLaunch
 ```
 
-### 3. Ubuntu 22.04 / 24.04 GPU'suz VDS Tek-Komut Kurulum (Önerilen VDS!)
+### 3. Ubuntu 22.04 / 24.04 Server Tek-Satır Kurulum (GitHub'dan Doğrudan — Önerilen!)
+Ubuntu sunucunda tek satırla kur (ana Minecraft sunucuna dokunmaz, `--skip-test-server` modunda `/opt/qlinemc-social-hub` altına kurulur):
 ```bash
-git clone <REPO_URL> qlinemc-social-hub
-cd qlinemc-social-hub
-chmod +x install-ubuntu.sh && sudo ./install-ubuntu.sh
+curl -fsSL https://raw.githubusercontent.com/KULLANICI/qlinemc-social-hub/main/ubuntu-one-line.sh | sudo REPO_URL="https://github.com/KULLANICI/qlinemc-social-hub.git" PANEL_PASSWORD="ISTEDIGIN_SIFRE" GEMINI_API_KEY="API_KEYIN" bash
 ```
-- **Sıfır siyah ekran:** `Xvfb :99` (9:16 sanal dikey monitör) + yerleşik **Mesa `llvmpipe`** (`LIBGL_ALWAYS_SOFTWARE=1`) + `xdotool` + FFmpeg `x11grab` otomatik kurulur.
+Veya zaten klonladıysan:
+```bash
+git clone <REPO_URL> /opt/qlinemc-social-hub && cd /opt/qlinemc-social-hub
+chmod +x install-ubuntu.sh && sudo PANEL_PASSWORD="ISTEDIGIN_SIFRE" GEMINI_API_KEY="API_KEYIN" ./install-ubuntu.sh --skip-test-server
+```
+- **Sıfır siyah ekran:** `Xvfb :99` (9:16 sanal dikey monitör) + yerleşik **Mesa `llvmpipe`** (`LIBGL_ALWAYS_SOFTWARE=1`) + bağımsız **MC 1.21.4 (Fabric + Sodium + Iris)** + 16 CC0 SFX + `xdotool` + FFmpeg `x11grab` + 4 GB NVMe Swap otomatik kurulur.
 - **3 adet 7/24 `systemd` servisi:** `qlinemc-xvfb`, `qlinemc-panel` (`http://<VDS-IP>:3221`, giriş şifreli!) ve `qlinemc-autopilot` sistem açılışında otomatik başlar.
-- `.env` dosyasına `GEMINI_API_KEY` ekleyip `sudo systemctl restart qlinemc-panel qlinemc-autopilot` demeniz yeterlidir.
+- **Opsiyonel Domain + HTTPS + Çift Şifre (Nginx Proxy Manager):** `sudo /opt/qlinemc-social-hub/deploy/npm-proxy-setup.sh`
 
 ### 4. Sonraki Açılışlar (Tek Tık)
 Masaüstündeki **`QLineMC Studio Panel`** kısayoluna veya **`QLineMC-Baslat.bat`** dosyasına çift tıklayın — Panel (`3845`) + 7/24 Otopilot servisi arka planda açılır ve tarayıcı otomatik yönlenir.
