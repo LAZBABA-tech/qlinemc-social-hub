@@ -337,19 +337,21 @@ def compose_video(
             create_demo_background(bg_mp4, duration=duration, game_mode=game_mode)
             src_clip = bg_mp4
 
-        # 4. FFmpeg Final 1080x1920 30fps Render (opsiyonel arka plan müziği mikslemeli)
+        # 4. FFmpeg Final 1080x1920 30fps Render (Pro Edit + Kulak Koruyucu -16 LUFS / -2.0 dBTP)
+        from sfx_pack_manager import MASTER_LOUDNORM_FILTER, VOICE_CLEAN_FILTER, get_preferred_bgm
         ass_escaped = escape_ass_path_for_ffmpeg(sub_ass)
-        music_track = pick_music_track()
+        music_track = pick_music_track() or get_preferred_bgm(game_mode)
 
         if music_track:
             filter_complex = (
                 "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,"
-                "crop=1080:1920,setsar=1,fps=30[base];"
+                "crop=1080:1920,setsar=1,fps=30,eq=contrast=1.06:saturation=1.14,vignette=PI/6[base];"
                 "[base][1:v]overlay=0:0[branded];"
                 f"[branded]ass='{ass_escaped}'[vout];"
-                "[2:a]aresample=44100,aformat=channel_layouts=stereo,volume=1.0[voice];"
-                "[3:a]aresample=44100,aformat=channel_layouts=stereo,aloop=loop=-1:size=1323000,volume=0.14[bgm];"
-                "[voice][bgm]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]"
+                f"[2:a]{VOICE_CLEAN_FILTER},asplit=2[voice_mix][voice_sc];"
+                "[3:a]aresample=44100,aformat=channel_layouts=stereo,lowpass=f=4200,volume=0.14[bgm_raw];"
+                "[bgm_raw][voice_sc]sidechaincompress=threshold=0.02:ratio=5:attack=20:release=280[bgm_ducked];"
+                f"[voice_mix][bgm_ducked]amix=inputs=2:duration=first:dropout_transition=2:normalize=0,{MASTER_LOUDNORM_FILTER}[aout]"
             )
             cmd = [
                 "ffmpeg",
@@ -364,6 +366,8 @@ def compose_video(
                 str(overlay_png),
                 "-i",
                 str(audio_mp3),
+                "-stream_loop",
+                "-1",
                 "-i",
                 str(music_track),
                 "-filter_complex",

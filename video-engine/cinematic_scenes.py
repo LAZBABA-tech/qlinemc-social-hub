@@ -318,9 +318,24 @@ def produce_cinematic_master(
             stderr=subprocess.DEVNULL,
         )
 
-        # 4. Neşeli marimba Minecraft BGM + Patlama/Geçiş SFX + 3D Marka Overlay
-        print("[4/5] Müzik + SFX + 3D QLineMC marka katmanı hazırlanıyor...", flush=True)
-        generate_upbeat_minecraft_bgm(bgm_wav, duration=total_dur + 0.5, impact_times=impact_times)
+        # 4. Gerçek CC0 + Minecraft SFX paketi + Yumuşak BGM + 3D Marka Overlay
+        print("[4/5] Temiz müzik + normalize SFX + 3D QLineMC marka katmanı hazırlanıyor...", flush=True)
+        from sfx_pack_manager import (
+            MASTER_LOUDNORM_FILTER,
+            VOICE_CLEAN_FILTER,
+            build_sfx_track,
+            ensure_sfx_packs,
+            get_preferred_bgm,
+        )
+        ensure_sfx_packs(force=False)
+        sfx_events = [{"time": 0.05, "sfx": "whoosh", "vol": 0.50}]
+        for idx_i, t_imp in enumerate(impact_times):
+            sfx_events.append({"time": t_imp, "sfx": "mc_piston" if idx_i == 0 else "mc_orb", "vol": 0.70})
+            if idx_i == 0:
+                sfx_events.append({"time": t_imp + 0.06, "sfx": "sub_boom", "vol": 0.45})
+        sfx_events.append({"time": max(0.5, total_dur - 0.8), "sfx": "mc_pling", "vol": 0.50})
+        build_sfx_track(sfx_events, duration=total_dur + 0.5, out_wav=bgm_wav)
+        bgm_file = get_preferred_bgm("TrapPvP")
         create_craftavia_pro_overlay(
             overlay_png,
             badge_top=badge_sub,
@@ -329,16 +344,18 @@ def produce_cinematic_master(
             canlandirma=canlandirma,
         )
 
-        # 5. Master Final Render
+        # 5. Master Final Render (Broadcast -16 LUFS / -2.0 dBTP, SIFIR clipping!)
         print("[5/5] 1080x1920 30fps master MP4 birleştiriliyor...", flush=True)
         ass_esc = escape_ass_path(sub_ass)
         fc = (
-            "[0:v]eq=contrast=1.06:saturation=1.14[vid];"
+            "[0:v]eq=contrast=1.06:saturation=1.14,unsharp=5:5:0.5:3:3:0.0,vignette=PI/6[vid];"
             "[vid][1:v]overlay=0:0[branded];"
             f"[branded]ass='{ass_esc}'[vout];"
-            "[2:a]aresample=44100,aformat=channel_layouts=stereo,volume=1.22[voice];"
-            "[3:a]aresample=44100,aformat=channel_layouts=stereo,volume=0.22[bgm];"
-            "[voice][bgm]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]"
+            f"[2:a]{VOICE_CLEAN_FILTER},asplit=2[voice_mix][voice_sc];"
+            "[3:a]aresample=44100,aformat=channel_layouts=stereo,volume=0.55[sfx_mix];"
+            "[4:a]aresample=44100,aformat=channel_layouts=stereo,lowpass=f=4200,volume=0.14[bgm_raw];"
+            "[bgm_raw][voice_sc]sidechaincompress=threshold=0.02:ratio=5:attack=20:release=280[bgm_ducked];"
+            f"[voice_mix][bgm_ducked][sfx_mix]amix=inputs=3:duration=first:dropout_transition=2:normalize=0,{MASTER_LOUDNORM_FILTER}[aout]"
         )
         cmd = [
             "ffmpeg", "-y", "-threads", "2",
@@ -346,6 +363,7 @@ def produce_cinematic_master(
             "-i", str(overlay_png),
             "-i", str(voice_wav),
             "-i", str(bgm_wav),
+            "-stream_loop", "-1", "-i", str(bgm_file),
             "-filter_complex", fc,
             "-map", "[vout]", "-map", "[aout]",
             "-t", f"{total_dur:.2f}",

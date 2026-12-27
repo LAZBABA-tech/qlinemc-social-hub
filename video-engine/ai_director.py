@@ -43,7 +43,13 @@ from pro_studio import (
     extract_word_timestamps,
     synthesize_gemini_tts,
 )
-from sfx_pack_manager import MUSIC_DIR, build_sfx_track, ensure_sfx_packs
+from sfx_pack_manager import (
+    MASTER_LOUDNORM_FILTER,
+    VOICE_CLEAN_FILTER,
+    build_sfx_track,
+    ensure_sfx_packs,
+    get_preferred_bgm,
+)
 from tts_subtitles import probe_duration, write_craftavia_ass
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -385,39 +391,32 @@ def merge_segments_with_xfade(seg_files: list[Path], seg_durs: list[float], tran
 
 
 def build_viral_sfx_events(cuts: list[dict], cut_starts: list[float], total_dur: float) -> list[dict]:
-    """Kesit aksiyonlarına göre çok katmanlı gerçek Viral + Minecraft SFX zaman çizelgesi oluşturur."""
+    """
+    Kulak yormayan, profesyonel yayın dengeli SFX zaman çizelgesi:
+    Her önemli ana en fazla 1 temiz efekt (patlayan 3-katmanlı çakışma YOK!).
+    """
     events = [
-        {"time": 0.02, "sfx": "pop", "vol": 0.95},
-        {"time": 0.08, "sfx": "whoosh_hit", "vol": 0.85},
+        {"time": 0.05, "sfx": "whoosh", "vol": 0.55},
     ]
-    whoosh_cycle = ["whoosh", "swipe", "fast_swipe"]
+    whoosh_cycle = ["swipe", "fast_swipe", "whoosh"]
     for idx, (cut, t_start) in enumerate(zip(cuts, cut_starts)):
         cue = cut.get("sfx_cue", "whoosh")
-        if idx > 0:
-            # Geçiş anına tam oturan whoosh/swipe
-            events.append({"time": max(0.0, t_start - 0.14), "sfx": whoosh_cycle[idx % len(whoosh_cycle)], "vol": 0.90})
-
         if cue == "trap_boom" or cut.get("impact_flash"):
-            # 3 katmanlı dev TrapPvP patlama/düşüş darbesi!
-            events.append({"time": t_start, "sfx": "mc_piston", "vol": 1.35})
-            events.append({"time": t_start + 0.08, "sfx": "sub_boom", "vol": 1.25})
-            events.append({"time": t_start + 0.12, "sfx": "mc_explode", "vol": 0.85})
-            events.append({"time": t_start + 0.04, "sfx": "flash", "vol": 0.65})
+            # Temiz tek darbe: gerçek Minecraft piston + çok yumuşak sub dokunuşu
+            events.append({"time": t_start, "sfx": "mc_piston", "vol": 0.80})
+            events.append({"time": t_start + 0.06, "sfx": "sub_boom", "vol": 0.55})
         elif cue == "pvp_hit":
-            events.append({"time": t_start + 0.10, "sfx": "mc_hit", "vol": 1.25})
-            events.append({"time": t_start + 0.14, "sfx": "punch", "vol": 1.05})
+            events.append({"time": t_start + 0.08, "sfx": "mc_hit", "vol": 0.72})
         elif cue == "loot_chime":
-            events.append({"time": t_start + 0.08, "sfx": "mc_levelup", "vol": 1.10})
-            events.append({"time": t_start + 0.28, "sfx": "mc_orb", "vol": 1.15})
-            events.append({"time": t_start + 0.16, "sfx": "chime", "vol": 0.75})
+            events.append({"time": t_start + 0.08, "sfx": "mc_orb", "vol": 0.65})
+            events.append({"time": t_start + 0.25, "sfx": "chime", "vol": 0.45})
         elif cue == "glitch":
-            events.append({"time": t_start, "sfx": "glitch", "vol": 0.95})
-        elif cue == "riser":
-            events.append({"time": max(0.0, t_start - 0.3), "sfx": "drop", "vol": 0.90})
+            events.append({"time": t_start, "sfx": "glitch", "vol": 0.48})
+        elif idx > 0:
+            events.append({"time": max(0.0, t_start - 0.12), "sfx": whoosh_cycle[idx % len(whoosh_cycle)], "vol": 0.50})
 
-    # Final CTA parlaması
-    events.append({"time": max(0.5, total_dur - 1.1), "sfx": "mc_totem", "vol": 0.55})
-    events.append({"time": max(0.5, total_dur - 0.6), "sfx": "ping", "vol": 0.75})
+    # Yumuşak kapanış chime (asla kulak patlatan totem.ogg değil!)
+    events.append({"time": max(0.5, total_dur - 0.85), "sfx": "mc_pling", "vol": 0.55})
     return events
 
 
@@ -518,9 +517,7 @@ def direct_and_edit(
         sfx_wav = tmp_dir / "sfx_layer.wav"
         build_sfx_track(sfx_events, duration=total_dur + 0.5, out_wav=sfx_wav)
 
-        bgm_file = MUSIC_DIR / "qlinemc_trappvp_beat.wav"
-        if not bgm_file.exists():
-            bgm_file = MUSIC_DIR / "qlinemc_ambient_loop.mp3"
+        bgm_file = get_preferred_bgm(game_mode)
 
         ass_esc = escape_ass_path(sub_ass)
         fc = (
@@ -528,17 +525,16 @@ def direct_and_edit(
             "[0:v][1:v]overlay=0:0:enable='lt(t,2.4)'[vh];"
             "[vh][2:v]overlay=0:0:enable='gte(t,2.4)'[branded];"
             f"[branded]ass='{ass_esc}'[vout];"
-            # Kanal 1: Broadcast ses (highpass + compressor + split sidechain için)
-            "[3:a]aresample=44100,aformat=channel_layouts=stereo,"
-            "highpass=f=85,acompressor=threshold=-16dB:ratio=3:attack=5:release=60,volume=1.28,asplit=2[voice_mix][voice_sc];"
-            # Kanal 2: Gerçek 132 BPM TrapPvP Beat + Sidechain Auto-Ducking!
-            "[4:a]aresample=44100,aformat=channel_layouts=stereo,volume=0.34[bgm_raw];"
-            "[bgm_raw][voice_sc]sidechaincompress=threshold=0.025:ratio=6:attack=15:release=220[bgm_ducked];"
-            # Kanal 3: Gerçek CC0 Viral + Minecraft SFX Paketi!
-            "[5:a]aresample=44100,aformat=channel_layouts=stereo,volume=0.88[sfx_mix];"
-            # Master 3-kanallı miks + yumuşak limiter
+            # Kanal 1: Temiz Broadcast Türkçe Seslendirme (başrol)
+            f"[3:a]{VOICE_CLEAN_FILTER},asplit=2[voice_mix][voice_sc];"
+            # Kanal 2: Yumuşak, kulak yormayan BGM yatağı (konuşurken otomatik -6 dB kısılır!)
+            "[4:a]aresample=44100,aformat=channel_layouts=stereo,lowpass=f=4200,volume=0.14[bgm_raw];"
+            "[bgm_raw][voice_sc]sidechaincompress=threshold=0.02:ratio=5:attack=20:release=280[bgm_ducked];"
+            # Kanal 3: Peak-normalize edilmiş yumuşak SFX vurguları
+            "[5:a]aresample=44100,aformat=channel_layouts=stereo,volume=0.55[sfx_mix];"
+            # Master Yayın Loudness: -16 LUFS / -2.0 dBTP (SIFIR clipping!)
             "[voice_mix][bgm_ducked][sfx_mix]amix=inputs=3:duration=first:dropout_transition=2:normalize=0,"
-            "alimiter=limit=0.95[aout]"
+            f"{MASTER_LOUDNORM_FILTER}[aout]"
         )
         cmd = [
             "ffmpeg", "-y", "-threads", _read_adaptive_threads(),

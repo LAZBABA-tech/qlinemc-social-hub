@@ -147,7 +147,8 @@ def main():
     parser.add_argument("--launch-prism", action="store_true")
     parser.add_argument("--instance", default="")
     parser.add_argument("--actors-only", action="store_true")
-    parser.add_argument("--auto-edit", action="store_true")
+    parser.add_argument("--auto-edit", action="store_true", default=True, help="Varsayılan AÇIK: her çekim otomatik Pro Viral Kurgu v2.1'den geçer")
+    parser.add_argument("--no-edit", action="store_true", help="Sadece test için otomatik kurguyu devre dışı bırak")
     parser.add_argument("--close-cam", action="store_true", help="Kayıt bitince otomatik açılan Minecraft penceresini kapat")
     parser.add_argument("--scenario", default="bridge_trap", choices=["bridge_trap", "pvp_duel", "ambush_3v1"])
     args = parser.parse_args()
@@ -275,8 +276,8 @@ def main():
 
     summary = {"ok": True, "recording": rec_result}
 
-    # 4. AI Yönetmen Gözü ile ham Minecraft kaydını izleyip kurgula!
-    if args.auto_edit and raw_out.exists():
+    # 4. AI Yönetmen Gözü ile ham Minecraft kaydını izleyip kurgula (VARSAYILAN HER ZAMAN AÇIK!)
+    if (args.auto_edit and not args.no_edit) and raw_out.exists():
         print("[4/5] AI Yönetmen Gözü (gemini-helium) gerçek Minecraft kaydını izleyip kurguluyor...", flush=True)
         OUT_DIR.mkdir(parents=True, exist_ok=True)
         final_name = f"qlinemc_real_mc_trappvp_{int(time.time())}.mp4"

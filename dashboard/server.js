@@ -999,7 +999,7 @@ const server = http.createServer(async (req, res) => {
       if (body.title) args.push("--title", String(body.title));
       const rec = await runPython("mc_capture.py", args, CAMERA_DIR);
 
-      if (body.autoDirect && rec.raw_path) {
+      if (body.autoDirect !== false && rec.raw_path) {
         const outName = `qlinemc_directed_${Date.now()}.mp4`;
         const outPath = path.join(OUTPUTS_DIR, outName);
         const dirRes = await runPython("ai_director.py", [
@@ -1113,6 +1113,18 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, result);
     }
 
+    if (pathname === "/api/map-adapter/import-map" && req.method === "POST") {
+      const body = await readBody(req);
+      const source = String(body.source || "").trim();
+      const zone = String(body.zone || "qlinemc_real_map").trim().replace(/[^a-zA-Z0-9_-]/g, "_");
+      if (!source) return sendJson(res, 400, { error: "Harita .zip veya klasör yolu (source) zorunludur." }, req);
+      const args = ["--source", source, "--zone", zone];
+      if (body.scan) args.push("--scan");
+      const result = await runPython("import_server_map.py", args, CAMERA_DIR);
+      invalidateCache("map:");
+      return sendJson(res, 200, result, req);
+    }
+
     if (pathname === "/api/eye/autonomous" && req.method === "POST") {
       const body = await readBody(req);
       const args = [
@@ -1120,9 +1132,9 @@ const server = http.createServer(async (req, res) => {
       ];
       if (body.launchPrism) args.push("--launch-prism");
       if (body.actorsOnly) args.push("--actors-only");
-      if (body.autoEdit) args.push("--auto-edit");
+      if (body.autoEdit !== false) args.push("--auto-edit");
       const result = await runPython("autonomous_shoot.py", args, CAMERA_DIR);
-      return sendJson(res, 200, result);
+      return sendJson(res, 200, result, req);
     }
 
     if (pathname === "/api/eye/direct" && req.method === "POST") {

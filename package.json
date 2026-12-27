@@ -1,0 +1,17 @@
+{
+  "name": "qlinemc-social-hub",
+  "version": "2.1.0",
+  "private": true,
+  "description": "QLineMC 15-Kanal Otonom AI Video Stüdyosu, Harita Adaptasyonu ve Şifreli Soft-Flow Yönetim Paneli",
+  "scripts": {
+    "setup": "node scripts/secure_npm_setup.js",
+    "setup:secure": "node scripts/secure_npm_setup.js",
+    "start": "node dashboard/server.js",
+    "autopilot": "node vds-habitat/autopilot_daemon.js",
+    "test": "python self_test.py",
+    "sfx:sync": "python video-engine/sfx_pack_manager.py --action sync"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

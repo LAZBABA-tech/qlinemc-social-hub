@@ -1,23 +1,22 @@
 #!/usr/bin/env python3
 """
-QLineMC Viral SFX & Müzik Paketi Yöneticisi (video-engine/sfx_pack_manager.py)
+QLineMC Viral SFX & Yayın Kalitesi Ses Mastering Yöneticisi v2.1
+(video-engine/sfx_pack_manager.py)
 ------------------------------------------------------------------------------
-Açık kaynak CC0 GitHub reposundan (`editin-labs/free-sound-effects-for-video`)
-ve yerel Minecraft 1.21.4 ses indeksinden gerçek, yüksek kaliteli ses efektlerini
-otomatik indirir/çıkarır, önbelleğe alır ve zamanlanmış çoklu kanal SFX miksi üretir.
-
-Kategoriler:
-  - assets/sfx/viral/      : 16 adet CC0 viral kurgu SFX (sub_bass_hit, punch_impact,
-                             whoosh_transition, swipe_whip, drop_short, riser_long,
-                             glitch_digital, camera_flash, pop_blop, success_chime vb.)
-  - assets/sfx/minecraft/  : 12 adet gerçek Minecraft 1.21.4 oyun SFX (piston_out,
-                             explode, totem, levelup, xp_orb, anvil_land, pvp_hit,
-                             chest_open, glass_break, shield_block, pop, pling)
-  - assets/music/          : Enerjik 132 BPM TrapPvP 808 Beat + mevcut ambient loop
+Önceki sürümdeki sert clipping (+0.5 dBFS / -9.8 LUFS) ve patlayan üst üste
+bindirilmiş SFX sorunlarını tamamen çözen, kulaklık & telefon dostu stüdyo motoru:
+  - Tüm SFX'ler gerçek peak ölçümüne göre yumuşak seviyeye (-16 dBFS civarı) normalize edilir.
+  - Keskin kulak tırmalayan yüksek frekanslar (6 kHz+) yumuşak low-pass ile törpülenir.
+  - Varsayılan BGM olarak yumuşak, sıcak `qlinemc_ambient_loop.mp3` veya
+    düşük frekansları dengelenmiş, distorsiyonsuz yeni `qlinemc_soft_beat.wav` kullanılır.
+  - Ortak `MASTER_LOUDNORM_FILTER` (-16 LUFS integrated, -2.0 dBTP max true peak!)
+    tüm video motorlarında (ai_director, pro_studio, cinematic_scenes, video_composer)
+    zorunlu olarak uygulanır.
 """
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -31,6 +30,14 @@ VIRAL_DIR = SFX_DIR / "viral"
 MC_SFX_DIR = SFX_DIR / "minecraft"
 MUSIC_DIR = ROOT_DIR / "assets" / "music"
 MC_RUNTIME_ASSETS = ROOT_DIR / "vds-habitat" / "mc-runtime" / "assets"
+
+# Yayın standardı: TikTok / Reels / Shorts için temiz, kulak yormayan mastering
+MASTER_LOUDNORM_FILTER = "loudnorm=I=-16:TP=-2.0:LRA=10,alimiter=limit=0.79:level=false"
+VOICE_CLEAN_FILTER = (
+    "aresample=44100,aformat=channel_layouts=stereo,"
+    "highpass=f=90,lowpass=f=11000,"
+    "acompressor=threshold=-20dB:ratio=2.4:attack=10:release=110:makeup=1"
+)
 
 RAW_BASE = "https://raw.githubusercontent.com/editin-labs/free-sound-effects-for-video/main/"
 
@@ -68,7 +75,6 @@ MINECRAFT_MANIFEST = {
     "pling.ogg": "minecraft/sounds/note/pling.ogg",
 }
 
-# Kısa alias -> gerçek dosya yolu çözümleme haritası
 SFX_ALIASES = {
     "whoosh": ("viral", "whoosh_transition.mp3"),
     "swipe": ("viral", "swipe_whip.mp3"),
@@ -100,11 +106,76 @@ SFX_ALIASES = {
     "mc_pling": ("minecraft", "pling.ogg"),
 }
 
+# Kulak koruyucu yumuşak tavan (her bir SFX için maksimum dB)
+SFX_MAX_PEAK_DB = {
+    "sub_bass_hit.mp3": -14.0,
+    "punch_impact.mp3": -15.0,
+    "punch_hit.mp3": -15.0,
+    "whoosh_transition.mp3": -18.0,
+    "whoosh_hit.mp3": -18.0,
+    "swipe_whip.mp3": -19.0,
+    "swipe_fast.mp3": -19.0,
+    "drop_short.mp3": -19.0,
+    "riser_long.mp3": -20.0,
+    "pop_blop.mp3": -18.0,
+    "glitch_digital.mp3": -20.0,
+    "camera_flash.mp3": -21.0,
+    "success_chime.mp3": -18.0,
+    "tada_fanfare.mp3": -19.0,
+    "notification_ping.mp3": -20.0,
+    "piston_out.ogg": -16.0,
+    "explode.ogg": -17.0,
+    "totem.ogg": -18.0,
+    "levelup.ogg": -18.0,
+    "xp_orb.ogg": -17.0,
+    "anvil_land.ogg": -18.0,
+    "pvp_hit.ogg": -16.0,
+    "glass_break.ogg": -19.0,
+    "mc_pop.ogg": -17.0,
+    "chest_open.ogg": -18.0,
+    "shield_block.ogg": -18.0,
+    "pling.ogg": -18.0,
+}
+
+# Hangi SFX'lere ekstra yumuşak low-pass EQ uygulansın (tiz cızırtıyı siler)
+SFX_LPF_HZ = {
+    "sub_bass_hit.mp3": 260,
+    "explode.ogg": 1800,
+    "drop_short.mp3": 3200,
+    "glitch_digital.mp3": 3500,
+    "whoosh_transition.mp3": 4200,
+    "swipe_whip.mp3": 4500,
+    "swipe_fast.mp3": 4500,
+    "totem.ogg": 3800,
+    "shield_block.ogg": 3200,
+    "anvil_land.ogg": 3400,
+    "camera_flash.mp3": 4200,
+}
+
+_PEAK_CACHE: dict[str, float] = {}
+
+
+def measure_max_volume_db(audio_path: Path) -> float:
+    key = str(audio_path.resolve())
+    if key in _PEAK_CACHE:
+        return _PEAK_CACHE[key]
+    proc = subprocess.run(
+        ["ffmpeg", "-i", str(audio_path), "-af", "volumedetect", "-f", "null", "NUL" if sys.platform == "win32" else "/dev/null"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        errors="ignore",
+    )
+    m = re.search(r"max_volume:\s*(-?[0-9.]+)\s*dB", proc.stderr or "")
+    val = float(m.group(1)) if m else 0.0
+    _PEAK_CACHE[key] = val
+    return val
+
 
 def download_viral_sfx(force: bool = False) -> dict:
     VIRAL_DIR.mkdir(parents=True, exist_ok=True)
     downloaded, skipped, failed = [], [], []
-    headers = {"User-Agent": "QLineMC-SFX-Pack/2.0"}
+    headers = {"User-Agent": "QLineMC-SFX-Pack/2.1"}
     for fname, rel_path in VIRAL_MANIFEST.items():
         dst = VIRAL_DIR / fname
         if dst.exists() and dst.stat().st_size > 500 and not force:
@@ -156,10 +227,13 @@ def extract_minecraft_sfx(force: bool = False) -> dict:
     return {"extracted": extracted, "cached": skipped, "missing": missing}
 
 
-def generate_trappvp_beat_bgm(out_wav: Path, duration: float = 32.0) -> Path:
+def generate_soft_trappvp_beat_bgm(out_wav: Path, duration: float = 32.0) -> Path:
     """
-    132 BPM enerjik, derin 808 bas + crisp trap hi-hat + punchy kick/snare + karanlık
-    zümrüt synth arpej içeren stüdyo miksli TrapPvP arka plan müziği üretir (NumPy < 0.2 sn).
+    Distorsiyonsuz, kulak yormayan, sıcak Lo-Fi / Soft Gaming TrapPvP arka plan müziği:
+    - Sıcak D minör pad akorları (yumuşak sinüs katmanları)
+    - Yumuşak yuvarlak kick & hafif sub (tanh clipping YOK!)
+    - Cızırtılı np.diff hi-hat YOK! Yerine yumuşak ahşap marimba ritmi
+    - Peak güvenli -10 dBFS headroom ile kaydedilir
     """
     import numpy as np
 
@@ -167,57 +241,57 @@ def generate_trappvp_beat_bgm(out_wav: Path, duration: float = 32.0) -> Path:
     sr = 44100
     n = int(sr * duration)
     t = np.arange(n, dtype=np.float64) / sr
-    bpm = 132.0
+    bpm = 112.0
     beat = 60.0 / bpm
-    sixteenth = beat / 4.0
+    eighth = beat / 2.0
 
-    # 1. Punchy Trap Kick + 808 Sub-Bass (D minor: D1=36.7, F1=43.65, G1=49.0, A#0=29.14 -> octave up for phone speakers)
-    step16 = (t / sixteenth).astype(np.int64)
-    st16 = t - step16 * sixteenth
-    bar_step = step16 % 16
-    bar_idx = (step16 // 16) % 4
+    step8 = (t / eighth).astype(np.int64)
+    st8 = t - step8 * eighth
+    bar_idx = (step8 // 8) % 4
+    bar_t = np.mod(t, beat * 4.0)
 
-    bass_roots = np.array([73.42, 73.42, 58.27, 65.41], dtype=np.float64)  # D2, D2, Bb1, C2
-    sub_f = bass_roots[bar_idx]
-    kick_hits = np.isin(bar_step, [0, 3, 6, 10])
-    kick_env = np.where(kick_hits, np.exp(-st16 * 22.0), 0.0)
-    kick_pitch = 155.0 * np.exp(-st16 * 36.0) + 46.0
-    kick = 0.42 * np.sin(2.0 * np.pi * kick_pitch * st16) * kick_env
+    # Sıcak pad akorları (Dmin -> Bbmaj -> Fmaj -> Cmaj)
+    chords = np.array([
+        [146.83, 174.61, 220.00],  # Dm
+        [116.54, 146.83, 174.61],  # Bb
+        [174.61, 220.00, 261.63],  # F
+        [130.81, 164.81, 196.00],  # C
+    ], dtype=np.float64)
+    pad_env = np.sin(np.pi * np.clip(bar_t / (beat * 4.0), 0.0, 1.0)) ** 0.5
+    pad = np.zeros(n, dtype=np.float64)
+    for k in range(3):
+        fk = chords[bar_idx, k]
+        pad += 0.075 * np.sin(2.0 * np.pi * fk * t)
+    pad *= (0.45 + 0.55 * pad_env)
 
-    # 808 sustain (telefon hoparlöründe de duyulması için hafif doygun 2. harmonik)
-    sub_env = np.exp(-np.mod(t, beat * 2.0) * 2.4) * np.minimum(1.0, np.mod(t, beat * 2.0) * 60.0)
-    sub_wave = np.tanh(1.6 * np.sin(2.0 * np.pi * sub_f * t) + 0.35 * np.sin(4.0 * np.pi * sub_f * t))
-    sub = 0.28 * sub_wave * sub_env
+    # Yumuşak, yuvarlak kalp atışı kick (vuruş 1 & 3)
+    beat_pos = step8 % 8
+    kick_hits = np.isin(beat_pos, [0, 4])
+    kick_f = 95.0 * np.exp(-st8 * 24.0) + 48.0
+    kick = np.where(kick_hits, 0.24 * np.sin(2.0 * np.pi * kick_f * st8) * np.exp(-st8 * 14.0), 0.0)
 
-    # 2. Snare / Clap (beat 2 ve 4 -> step 4 ve 12)
-    rng = np.random.default_rng(42)
-    noise = rng.uniform(-1.0, 1.0, n)
-    snare_hits = np.isin(bar_step, [4, 12])
-    snare_env = np.where(snare_hits, np.exp(-st16 * 26.0), 0.0)
-    snare = (0.24 * noise + 0.16 * np.sin(2.0 * np.pi * 210.0 * st16)) * snare_env
+    # Yumuşak marimba pluck melodisi (cızırtısız, temiz temel frekans)
+    pluck_notes = np.array([
+        293.66, 0.0, 349.23, 440.00, 392.00, 0.0, 349.23, 261.63,
+        293.66, 0.0, 440.00, 523.25, 440.00, 0.0, 392.00, 329.63,
+    ], dtype=np.float64)
+    pf = pluck_notes[step8 % len(pluck_notes)]
+    p_env = np.exp(-st8 * 9.5) * np.minimum(1.0, st8 * 140.0)
+    pluck = np.where(pf > 0.0, 0.14 * np.sin(2.0 * np.pi * pf * t) * p_env, 0.0)
 
-    # 3. Crisp Trap Hi-Hat (16'lık + bar sonu hızlı roll)
-    hat_hits = (bar_step % 2 == 0) | (bar_step >= 13)
-    hat_env = np.where(hat_hits, np.exp(-st16 * 65.0), 0.0)
-    # Basit yüksek geçiren fark filtresi ile parlak zil dokusu
-    hp_noise = np.diff(noise, prepend=0.0)
-    hihat = 0.11 * hp_noise * hat_env
+    # Yumuşak bas
+    bass_roots = np.array([73.42, 58.27, 87.31, 65.41], dtype=np.float64)
+    bf = bass_roots[bar_idx]
+    bass = 0.18 * np.sin(2.0 * np.pi * bf * t) * (0.65 + 0.35 * pad_env)
 
-    # 4. Karanlık Zümrüt Pluck Arpej (D minör pentatonik — TikTok viral aksiyon hissi)
-    arp_notes = np.array(
-        [293.66, 349.23, 440.00, 523.25, 587.33, 523.25, 440.00, 349.23,
-         293.66, 349.23, 440.00, 587.33, 698.46, 587.33, 440.00, 392.00],
-        dtype=np.float64,
-    )
-    arp_f = arp_notes[bar_step]
-    arp_env = np.exp(-st16 * 14.0) * np.minimum(1.0, st16 * 180.0)
-    arp = (0.17 * np.sin(2.0 * np.pi * arp_f * t) + 0.06 * np.sin(4.0 * np.pi * arp_f * t)) * arp_env
-
-    mix_l = np.tanh((kick + sub + snare + hihat * 0.9 + arp * 1.05) * 0.92)
-    mix_r = np.tanh((kick + sub + snare + hihat * 1.1 + arp * 0.95) * 0.92)
+    # Temiz lineer miks (0.32 peak hedef = -10 dBFS, SIFIR clipping!)
+    mix_l = pad + kick + bass + pluck * 0.92
+    mix_r = pad + kick + bass + pluck * 1.05
+    peak = max(1e-6, float(max(np.max(np.abs(mix_l)), np.max(np.abs(mix_r)))))
+    gain = min(1.0, 0.34 / peak)
     stereo = np.empty(n * 2, dtype="<i2")
-    stereo[0::2] = (np.clip(mix_l, -0.96, 0.96) * 32767.0).astype("<i2")
-    stereo[1::2] = (np.clip(mix_r, -0.96, 0.96) * 32767.0).astype("<i2")
+    stereo[0::2] = (mix_l * gain * 32767.0).astype("<i2")
+    stereo[1::2] = (mix_r * gain * 32767.0).astype("<i2")
 
     with wave.open(str(out_wav), "wb") as wf:
         wf.setnchannels(2)
@@ -225,6 +299,22 @@ def generate_trappvp_beat_bgm(out_wav: Path, duration: float = 32.0) -> Path:
         wf.setframerate(sr)
         wf.writeframes(stereo.tobytes())
     return out_wav
+
+
+# Eski isimle uyumluluk
+generate_trappvp_beat_bgm = generate_soft_trappvp_beat_bgm
+
+
+def get_preferred_bgm(game_mode: str = "TrapPvP") -> Path | None:
+    """Rahat, cızırtısız ve kulak dostu arka plan müziğini seçer."""
+    ambient = MUSIC_DIR / "qlinemc_ambient_loop.mp3"
+    soft_beat = MUSIC_DIR / "qlinemc_soft_beat.wav"
+    if ambient.exists() and ambient.stat().st_size > 10_000:
+        return ambient
+    if soft_beat.exists() and soft_beat.stat().st_size > 10_000:
+        return soft_beat
+    MUSIC_DIR.mkdir(parents=True, exist_ok=True)
+    return generate_soft_trappvp_beat_bgm(soft_beat, duration=32.0)
 
 
 def resolve_sfx(name: str) -> Path | None:
@@ -243,9 +333,15 @@ def resolve_sfx(name: str) -> Path | None:
 def ensure_sfx_packs(force: bool = False) -> dict:
     viral = download_viral_sfx(force=force)
     mc = extract_minecraft_sfx(force=force)
-    beat_path = MUSIC_DIR / "qlinemc_trappvp_beat.wav"
-    if not beat_path.exists() or force:
-        generate_trappvp_beat_bgm(beat_path, duration=32.0)
+    soft_beat_path = MUSIC_DIR / "qlinemc_soft_beat.wav"
+    old_harsh = MUSIC_DIR / "qlinemc_trappvp_beat.wav"
+    if old_harsh.exists():
+        try:
+            old_harsh.unlink()
+        except Exception:
+            pass
+    if not soft_beat_path.exists() or force:
+        generate_soft_trappvp_beat_bgm(soft_beat_path, duration=32.0)
     viral_files = sorted(f.name for f in VIRAL_DIR.glob("*.mp3")) if VIRAL_DIR.exists() else []
     mc_files = sorted(f.name for f in MC_SFX_DIR.glob("*.ogg")) if MC_SFX_DIR.exists() else []
     music_files = sorted(f.name for f in MUSIC_DIR.glob("*") if f.suffix.lower() in (".mp3", ".wav", ".ogg")) if MUSIC_DIR.exists() else []
@@ -257,22 +353,28 @@ def ensure_sfx_packs(force: bool = False) -> dict:
         "viral": viral,
         "minecraft": mc,
         "music_tracks": music_files,
+        "loudness_target": "-16 LUFS / -2.0 dBTP (Kulak Koruyucu)",
         "source_repo": "https://github.com/editin-labs/free-sound-effects-for-video (CC0) + Minecraft 1.21.4 Native Audio",
     }
 
 
 def build_sfx_track(events: list[dict], duration: float, out_wav: Path) -> Path:
     """
-    Zamanlanmış gerçek SFX olaylarını (`[{"time": 1.2, "sfx": "whoosh", "vol": 0.9}, ...]`)
-    tek bir 44.1kHz stereo WAV miksine birleştirir.
+    Her SFX'i kendi gerçek max_volume ölçümüne göre yumuşak tavanına (-16..-21 dBFS)
+    normalize edip kulak tırmalayan tizleri filtreleyerek temiz bir WAV miksi üretir.
     """
     valid = []
     for ev in events:
         p = resolve_sfx(str(ev.get("sfx", "")))
         if p and p.exists():
             t_ms = max(0, int(round(float(ev.get("time", 0.0)) * 1000)))
-            vol = max(0.1, min(2.5, float(ev.get("vol", 0.95))))
-            valid.append((p, t_ms, vol))
+            scale = max(0.05, min(1.0, float(ev.get("vol", 0.75))))
+            target_db = SFX_MAX_PEAK_DB.get(p.name, -18.0)
+            actual_db = measure_max_volume_db(p)
+            gain_db = min(3.0, target_db - actual_db)
+            lin_gain = (10.0 ** (gain_db / 20.0)) * scale
+            lpf = SFX_LPF_HZ.get(p.name, 5200)
+            valid.append((p, t_ms, lin_gain, lpf))
 
     if not valid:
         subprocess.run(
@@ -290,17 +392,20 @@ def build_sfx_track(events: list[dict], duration: float, out_wav: Path) -> Path:
     inputs = ["-f", "lavfi", "-i", f"anullsrc=r=44100:cl=stereo:d={duration:.2f}"]
     filters = []
     mix_labels = ["[0:a]"]
-    for idx, (p, t_ms, vol) in enumerate(valid, start=1):
+    for idx, (p, t_ms, lin_gain, lpf) in enumerate(valid, start=1):
         inputs.extend(["-i", str(p)])
         lbl = f"[s{idx}]"
         filters.append(
-            f"[{idx}:a]aresample=44100,aformat=channel_layouts=stereo,volume={vol:.2f},adelay={t_ms}|{t_ms}{lbl}"
+            f"[{idx}:a]aresample=44100,aformat=channel_layouts=stereo,"
+            f"highpass=f=45,lowpass=f={lpf},"
+            f"volume={lin_gain:.4f},adelay={t_ms}|{t_ms}{lbl}"
         )
         mix_labels.append(lbl)
 
+    # Yumuşak stereo limit (-8 dBFS tavan: SFX asla seslendirmeyi bastıramaz!)
     filters.append(
         f"{''.join(mix_labels)}amix=inputs={len(mix_labels)}:duration=first:dropout_transition=0:normalize=0,"
-        f"alimiter=limit=0.92[sfxout]"
+        f"alimiter=limit=0.38:level=false[sfxout]"
     )
     cmd = [
         "ffmpeg", "-y", "-threads", "2",
@@ -318,7 +423,7 @@ def build_sfx_track(events: list[dict], duration: float, out_wav: Path) -> Path:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="QLineMC Viral & Minecraft SFX Paketi Yöneticisi")
+    parser = argparse.ArgumentParser(description="QLineMC Viral & Minecraft SFX Paketi Yöneticisi v2.1")
     parser.add_argument("--action", choices=["sync", "list"], default="sync")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()

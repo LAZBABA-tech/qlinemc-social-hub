@@ -445,50 +445,55 @@ def produce_pro_video(
             canlandirma=canlandirma,
         )
 
-        # 5. Final Render: 3D Minecraft sahneler + 3D Logo Header + Kinetik Altyazı + Gemini 3.8 TTS + Lyria BGM
+        # 5. Final Render: Pro Edit + Temiz 3 Kanallı Ses Miksi (-16 LUFS / -2.0 dBTP)
         print("[5/5] Final 1080x1920 30fps master render alınıyor...", flush=True)
+        from sfx_pack_manager import (
+            MASTER_LOUDNORM_FILTER,
+            VOICE_CLEAN_FILTER,
+            build_sfx_track,
+            ensure_sfx_packs,
+            get_preferred_bgm,
+        )
+        ensure_sfx_packs(force=False)
         ass_esc = escape_ass_path(sub_ass)
-        bgm = PRO_BGM_PATH if PRO_BGM_PATH.exists() else None
+        bgm = get_preferred_bgm(game_mode)
+        sfx_wav = tmp_dir / "sfx.wav"
+        build_sfx_track(
+            [
+                {"time": 0.05, "sfx": "whoosh", "vol": 0.50},
+                {"time": total_dur * 0.48, "sfx": "swipe", "vol": 0.45},
+                {"time": max(0.5, total_dur - 0.8), "sfx": "mc_pling", "vol": 0.50},
+            ],
+            duration=total_dur + 0.4,
+            out_wav=sfx_wav,
+        )
 
-        if bgm:
-            fc = (
-                "[0:v][1:v]overlay=0:0[branded];"
-                f"[branded]ass='{ass_esc}'[vout];"
-                "[2:a]aresample=44100,aformat=channel_layouts=stereo,volume=1.15[voice];"
-                "[3:a]aresample=44100,aformat=channel_layouts=stereo,aloop=loop=-1:size=1323000,volume=0.16[bgm];"
-                "[voice][bgm]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]"
-            )
-            cmd = [
-                "ffmpeg", "-y", "-threads", "2",
-                "-stream_loop", "-1", "-i", str(merged_bg),
-                "-i", str(overlay_png),
-                "-i", str(voice_wav),
-                "-i", str(bgm),
-                "-filter_complex", fc,
-                "-map", "[vout]", "-map", "[aout]",
-                "-t", f"{total_dur:.2f}",
-                "-c:v", "libx264", "-preset", "ultrafast",
-                "-x264-params", "rc-lookahead=8:ref=1:bframes=0",
-                "-crf", "19", "-pix_fmt", "yuv420p",
-                "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
-                str(output_mp4),
-            ]
-        else:
-            fc = f"[0:v][1:v]overlay=0:0[branded];[branded]ass='{ass_esc}'[vout]"
-            cmd = [
-                "ffmpeg", "-y", "-threads", "2",
-                "-stream_loop", "-1", "-i", str(merged_bg),
-                "-i", str(overlay_png),
-                "-i", str(voice_wav),
-                "-filter_complex", fc,
-                "-map", "[vout]", "-map", "2:a",
-                "-t", f"{total_dur:.2f}",
-                "-c:v", "libx264", "-preset", "ultrafast",
-                "-x264-params", "rc-lookahead=8:ref=1:bframes=0",
-                "-crf", "19", "-pix_fmt", "yuv420p",
-                "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
-                str(output_mp4),
-            ]
+        fc = (
+            "[0:v]unsharp=5:5:0.45:3:3:0.0,vignette=PI/6[vpre];"
+            "[vpre][1:v]overlay=0:0[branded];"
+            f"[branded]ass='{ass_esc}'[vout];"
+            f"[2:a]{VOICE_CLEAN_FILTER},asplit=2[voice_mix][voice_sc];"
+            "[3:a]aresample=44100,aformat=channel_layouts=stereo,lowpass=f=4200,volume=0.14[bgm_raw];"
+            "[bgm_raw][voice_sc]sidechaincompress=threshold=0.02:ratio=5:attack=20:release=280[bgm_ducked];"
+            "[4:a]aresample=44100,aformat=channel_layouts=stereo,volume=0.55[sfx_mix];"
+            f"[voice_mix][bgm_ducked][sfx_mix]amix=inputs=3:duration=first:dropout_transition=2:normalize=0,{MASTER_LOUDNORM_FILTER}[aout]"
+        )
+        cmd = [
+            "ffmpeg", "-y", "-threads", "2",
+            "-stream_loop", "-1", "-i", str(merged_bg),
+            "-i", str(overlay_png),
+            "-i", str(voice_wav),
+            "-stream_loop", "-1", "-i", str(bgm),
+            "-i", str(sfx_wav),
+            "-filter_complex", fc,
+            "-map", "[vout]", "-map", "[aout]",
+            "-t", f"{total_dur:.2f}",
+            "-c:v", "libx264", "-preset", "ultrafast",
+            "-x264-params", "rc-lookahead=8:ref=1:bframes=0",
+            "-crf", "19", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+            str(output_mp4),
+        ]
 
         proc = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         if proc.returncode != 0:

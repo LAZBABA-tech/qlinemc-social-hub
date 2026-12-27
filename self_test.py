@@ -307,17 +307,24 @@ def test_optimization_and_email_matrix():
 
 def test_sfx_pack_and_pro_editor():
     sys.path.insert(0, str(ROOT / "video-engine"))
-    from sfx_pack_manager import ensure_sfx_packs
+    from sfx_pack_manager import MASTER_LOUDNORM_FILTER, ensure_sfx_packs
     info = ensure_sfx_packs(force=False)
     if info["viral_sfx_count"] < 12:
         raise AssertionError(f"CC0 Viral SFX paketi eksik: {info['viral_sfx_count']}")
     if info["music_tracks_count"] < 1:
         raise AssertionError("Müzik paketi eksik")
+    if "loudnorm=I=-16:TP=-2.0" not in MASTER_LOUDNORM_FILTER:
+        raise AssertionError("Kulak koruyucu -16 LUFS / -2.0 dBTP mastering eksik")
+    for fpath in ("package.json", "scripts/secure_npm_setup.js", "deploy/npm-proxy-setup.sh", "camera-eye/import_server_map.py"):
+        if not (ROOT / fpath).exists():
+            raise FileNotFoundError(f"{fpath} bulunamadı")
+    if b"\r\n" in (ROOT / "deploy" / "npm-proxy-setup.sh").read_bytes():
+        raise AssertionError("deploy/npm-proxy-setup.sh CRLF içeriyor (LF olmalı)")
     ai_src = (ROOT / "video-engine" / "ai_director.py").read_text(encoding="utf-8")
-    for token in ("xfade", "sidechaincompress", "shake_impact", "build_sfx_track"):
+    for token in ("xfade", "sidechaincompress", "MASTER_LOUDNORM_FILTER", "build_sfx_track"):
         if token not in ai_src:
             raise AssertionError(f"ai_director.py içinde {token} eksik")
-    return f"{info['viral_sfx_count']} CC0 Viral SFX + {info['minecraft_sfx_count']} MC SFX + {info['music_tracks_count']} BGM + xfade/sidechain OK"
+    return f"{info['viral_sfx_count']} CC0+{info['minecraft_sfx_count']} MC SFX, -16 LUFS/-2 dBTP, map-importer, secure npm + NPM proxy OK"
 
 
 def main():
