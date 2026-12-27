@@ -1,12 +1,13 @@
 const state = {
   db: null,
   system: null,
-  activeTab: "habitat",
+  activeTab: "monitor",
   editingVideoId: null,
 };
 
 const TAB_TITLES = {
-  habitat: ["QLineMC Otonom Yaşam Alanı (VDS Core)", "Soft-Flow çekirdek ortamı • QLineSoft v1.0 GLSL Shader • Kod Kilitli QLineBotLauncher • GPU'suz Windows Server VDS"],
+  monitor: ["Canlı İzleme & Operasyon Merkezi", "Gerçek zamanlı işlem akışı • Canlı Minecraft gözü • Harita algılama • Sunucu plugin zekası"],
+  habitat: ["Yaşam Alanı, Shader & 27×27 Radar", "QLineSoft & MakeUp Shader • Kod Kilitli QLineBotLauncher • 27×27 Harita Radarı • 7/24 Otopilot"],
   overview: ["Genel Bakış & 5×3 Kanal Matrisi", "QLineMC için TikTok, Instagram Reels ve YouTube Shorts 15 kanallı AI içerik komuta merkezi"],
   channels: ["15 Kanal Yönetimi", "Tüm kanalların kullanıcı adları, URL, e-posta, kasa referansı, biyografi ve canlı metrikleri"],
   studio: ["AI Video Stüdyosu", "Gemini ile senaryo oluşturun, resmi QLINE logonuz ve 3.8 TTS ile 9:16 MP4 render alın"],
@@ -84,10 +85,12 @@ async function loadState() {
   state.db = data.db;
   state.system = data.system;
   renderAll();
+  renderMonitorLatestVideo();
   if (state.activeTab === "eye") loadEyeStatus();
   loadHabitatStatus();
   loadAutopilotStatus();
   loadMapAdapter();
+  loadPluginIntel();
 }
 
 async function loadAutopilotStatus() {
@@ -134,6 +137,10 @@ async function loadHabitatStatus() {
     document.getElementById("launcherStatus").textContent = l.runtime_state?.running
       ? `✓ Bağımsız QLineBotLauncher v2 Aktif (PID ${l.runtime_state.pid}) • ${l.runtime_state.server} • ${l.runtime_state.shader}`
       : `Bağımsız Launcher v2 Hazır (0 Prism • ${l.fabric_version || "1.21.4"} • Token #${l.token_fingerprint || "-"})`;
+    const chipMc = document.getElementById("chipMc");
+    if (chipMc) chipMc.textContent = l.runtime_state?.running ? `AÇIK (PID ${l.runtime_state.pid})` : "Beklemede";
+    const monMcBadge = document.getElementById("monMcStateBadge");
+    if (monMcBadge) monMcBadge.textContent = l.runtime_state?.running ? `MC AÇIK • ${l.shader_name || ""}` : `MC BEKLEMEDE • ${l.shader_name || ""}`;
     if (hw.vds_gpu_less_detected) {
       document.getElementById("lSoftGl").checked = true;
     }
@@ -1242,6 +1249,14 @@ function renderSelectedMapZone(zoneKey) {
   if (sumEl) {
     sumEl.innerHTML = `<strong>Strateji (${escapeHtml(tac.combat_style || "adaptive")}):</strong> ${escapeHtml(tac.summary_tr || "Harita profili yüklendi.")}<br/><span class="muted">Önerilen Senaryo: <strong>${escapeHtml(plan.recommended_scenario || tac.recommended_scenario || "bridge_trap")}</strong> • Kamera Spline: <strong>${escapeHtml(plan.recommended_cam_path || "orbit")}</strong> • Sunucu: <code>${escapeHtml(z.server || "127.0.0.1:25565")}</code></span>`;
   }
+  const chipMap = document.getElementById("chipMap");
+  if (chipMap) chipMap.textContent = `${z.zone_name} (${st.clear_camera_angles || 0} LOS)`;
+  const monMapBadge = document.getElementById("monMapBadge");
+  if (monMapBadge) monMapBadge.textContent = `✓ ${z.terrain_class || "ALGILANDI"}`;
+  const monMapSum = document.getElementById("monMapSummary");
+  if (monMapSum) {
+    monMapSum.innerHTML = `<strong>Aktif Harita:</strong> ${escapeHtml(z.zone_name)} → <span style="color:var(--emerald)">${escapeHtml(z.terrain_class)}</span><br/>Güvenli Zemin: <strong>${fmtNum(st.safe_tiles || 0)}</strong> • Köprü/Tuzak: <strong>${fmtNum((st.bridge_tiles || 0) + (st.trap_blocks || 0))}</strong> • Lav: <strong>${fmtNum(st.lava_hazards || 0)}</strong> • Açık Kamera Açısı: <strong>${st.clear_camera_angles || 0}</strong>`;
+  }
 
   drawRadarCanvas(z);
 }
@@ -1448,6 +1463,187 @@ document.getElementById("btnLogout")?.addEventListener("click", async () => {
   await fetch("/api/auth/logout", { method: "POST" });
   window.location.href = "/login";
 });
+
+/* =========================================================
+   MISSION CONTROL v2.1 — Live SSE Stream, MC Preview, Plugins
+   ========================================================= */
+function renderLiveOps(data) {
+  if (!data) return;
+  const job = data.activeJob || {};
+  const dot = document.getElementById("missionDot");
+  const titleEl = document.getElementById("missionTitle");
+  const stageEl = document.getElementById("missionStage");
+  const progEl = document.getElementById("missionProgress");
+
+  if (dot) {
+    dot.className = `mission-dot ${job.status === "running" ? "running" : job.status === "error" ? "error" : ""}`;
+  }
+  if (titleEl) titleEl.textContent = job.title || "Sistem hazır — beklemede";
+  if (stageEl) stageEl.textContent = job.status === "running" ? `${job.stage} (${job.progress || 0}%)` : (job.stage || "Boşta");
+  if (progEl) progEl.style.width = `${Math.max(0, Math.min(100, Number(job.progress || 0)))}%`;
+
+  const feed = document.getElementById("liveLogFeed");
+  if (feed && Array.isArray(data.logs)) {
+    feed.innerHTML = data.logs
+      .map(
+        (l) => `<div class="log-line ${escapeHtml(l.level || "info")}">
+          <span class="log-ts">${escapeHtml((l.ts || "").slice(11, 19))}</span>
+          <span class="log-stage">[${escapeHtml(l.stage || "Sistem")}]</span>
+          <span class="log-text">${escapeHtml(l.text || "")}</span>
+        </div>`
+      )
+      .join("");
+  }
+
+  if (job.status === "done" && job.resultUrl && window.__lastShownJobId !== job.id) {
+    window.__lastShownJobId = job.id;
+    toast(`✓ Video hazır: ${job.title}`);
+    loadState();
+  }
+}
+
+function connectLiveOpsStream() {
+  if (window.__opsSse) return;
+  try {
+    const es = new EventSource("/api/live/stream");
+    window.__opsSse = es;
+    const badge = document.getElementById("sseStatusBadge");
+    es.addEventListener("ops", (ev) => {
+      try {
+        renderLiveOps(JSON.parse(ev.data));
+        if (badge) badge.textContent = "● CANLI BAĞLI";
+      } catch {}
+    });
+    es.onerror = () => {
+      if (badge) badge.textContent = "○ YENİDEN BAĞLANIYOR";
+    };
+  } catch {}
+}
+
+function renderMonitorLatestVideo() {
+  const frame = document.getElementById("monLatestVideoFrame");
+  const meta = document.getElementById("monLatestVideoMeta");
+  const outputs = state.system?.outputs || [];
+  if (!frame) return;
+  if (!outputs.length) {
+    frame.innerHTML = `<div class="phone-empty"><div class="phone-icon">▶</div><span>Henüz kurgulu video yok. "Canlı Test Videosu Üret" tuşuna basın.</span></div>`;
+    if (meta) meta.textContent = "";
+    return;
+  }
+  const latest = outputs[0];
+  frame.innerHTML = `<video src="${latest.url}" controls playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover"></video>`;
+  if (meta) meta.innerHTML = `<strong>${escapeHtml(latest.name)}</strong> (${latest.sizeMB} MB) • <a href="${latest.url}" style="color:var(--emerald)">Büyüt & Metinleri Kopyala</a>`;
+}
+
+async function loadPluginIntel() {
+  try {
+    const res = await fetch("/api/plugins/status");
+    if (!res.ok) return;
+    const d = await res.json();
+    const inp = document.getElementById("pluginDirInput");
+    if (inp && !inp.value && d.plugins_dir) inp.value = d.plugins_dir;
+    const badge = document.getElementById("pluginCountBadge");
+    if (badge) badge.textContent = `${d.plugin_count || 0} Plugin • ${d.command_count || 0} Komut`;
+    const chip = document.getElementById("chipPlugins");
+    if (chip) chip.textContent = `${d.plugin_count || 0} Okundu`;
+
+    const insBox = document.getElementById("pluginInsightsBox");
+    if (insBox) {
+      insBox.innerHTML = (d.insights || [])
+        .map(
+          (i) => `<div class="insight-row ${i.level === "warn" ? "warn" : ""}">
+            <strong>${i.level === "warn" ? "⚠️" : "✅"} ${escapeHtml(i.title)}</strong>
+            <div class="muted" style="margin-top:2px">${escapeHtml(i.detail)}</div>
+          </div>`
+        )
+        .join("");
+    }
+
+    const grid = document.getElementById("pluginListGrid");
+    if (grid) {
+      grid.innerHTML =
+        (d.plugins || [])
+          .map(
+            (p) => `<div class="plugin-item">
+              <div class="plugin-head">
+                <strong style="font-size:13px">${escapeHtml(p.name)}</strong>
+                <span class="badge badge-emerald">${escapeHtml(p.category || "Genel")}</span>
+              </div>
+              <div class="muted" style="font-size:11px">v${escapeHtml(p.version)} • ${p.size_kb} KB</div>
+              ${p.description ? `<div style="font-size:12px;color:#cfe2d9">${escapeHtml(p.description)}</div>` : ""}
+              <div class="plugin-cmds">${(p.commands || []).slice(0, 6).map((c) => `<code>${escapeHtml(c)}</code>`).join("")}</div>
+            </div>`
+          )
+          .join("") || `<p class="muted">Henüz plugin taranmadı.</p>`;
+    }
+  } catch {}
+}
+
+document.getElementById("btnScanPlugins")?.addEventListener("click", async () => {
+  const dir = document.getElementById("pluginDirInput").value.trim();
+  toast("🔍 Sunucu pluginleri okunuyor ve analiz ediliyor...");
+  const res = await fetch("/api/plugins/scan", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ dir }),
+  });
+  const d = await res.json();
+  if (res.ok && d.ok) {
+    toast(`✓ ${d.plugin_count} plugin ve ${d.command_count} komut okundu!`);
+    loadPluginIntel();
+  } else {
+    toast(`Hata: ${d.error || "Tarama başarısız"}`);
+  }
+});
+
+document.getElementById("btnImportMap")?.addEventListener("click", async () => {
+  const source = document.getElementById("impMapSource").value.trim();
+  const zone = document.getElementById("impMapZone").value.trim() || "qlinemc_real_map";
+  if (!source) return toast("Önce harita .zip veya dünya klasörü yolunu yazın!");
+  toast("📦 Gerçek sunucu haritası içe aktarılıyor...");
+  const res = await fetch("/api/map-adapter/import-map", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ source, zone, scan: true }),
+  });
+  const d = await res.json();
+  if (res.ok && d.ok) {
+    toast(`✓ Harita aktarıldı (${d.region_files} region)!`);
+    loadMapAdapter();
+  } else {
+    toast(`Hata: ${d.error || "Aktarım başarısız"}`);
+  }
+});
+
+document.getElementById("btnMonTestVideo")?.addEventListener("click", async () => {
+  const res = await fetch("/api/live/test-video", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ gameMode: "TrapPvP" }),
+  });
+  const d = await res.json();
+  if (res.ok) toast("🎬 Canlı test videosu başladı — aşağıdan saniye saniye izleyebilirsin!");
+  else toast(`Uyarı: ${d.error || "Başlatılamadı"}`);
+});
+
+document.getElementById("btnMonPreviewMc")?.addEventListener("click", async () => {
+  const vp = document.getElementById("monMcViewport");
+  vp.innerHTML = `<div class="muted">📸 Canlı Minecraft / Xvfb ekranı yakalanıyor...</div>`;
+  const res = await fetch("/api/live/mc-preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  const d = await res.json();
+  if (res.ok && d.snapshotUrl) {
+    vp.innerHTML = `<img src="${d.snapshotUrl}" alt="Canlı MC" /><div class="muted" style="margin-top:6px;font-size:11px">Kaynak: ${escapeHtml(d.source || d.platform || "ekran")} • Açık MC: ${(d.windows || []).length}</div>`;
+    toast("✓ Canlı ekran görüntüsü güncellendi");
+  } else {
+    vp.innerHTML = `<div class="muted">Görüntü alınamadı: ${escapeHtml(d.error || "MC kapalı")}</div>`;
+  }
+});
+
+document.getElementById("btnMonLaunchMc")?.addEventListener("click", () => document.getElementById("btnLaunchBot")?.click());
+document.getElementById("btnMonStopMc")?.addEventListener("click", () => document.getElementById("btnStopBot")?.click());
+document.getElementById("btnMonScanAll")?.addEventListener("click", () => document.getElementById("btnScanAllStudio")?.click());
+
+connectLiveOpsStream();
 
 setInterval(() => {
   if (!document.hidden && state.activeTab === "habitat") {

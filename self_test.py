@@ -327,6 +327,36 @@ def test_sfx_pack_and_pro_editor():
     return f"{info['viral_sfx_count']} CC0+{info['minecraft_sfx_count']} MC SFX, -16 LUFS/-2 dBTP, map-importer, secure npm + NPM proxy OK"
 
 
+def test_plugin_inspector_live():
+    opener = get_auth_opener()
+    with opener.open(f"{PANEL_BASE}/api/plugins/status", timeout=8) as r:
+        if r.status != 200:
+            raise AssertionError(f"/api/plugins/status HTTP {r.status}")
+        data = json.loads(r.read().decode("utf-8"))
+    if data.get("plugin_count", 0) < 1:
+        raise AssertionError("PluginInspector hiç eklenti okumadı")
+    cmds = data.get("commands") or []
+    if "/qcam" not in cmds:
+        raise AssertionError(f"/qcam komutu algılanamadı: {cmds}")
+    return f"{data['plugin_count']} plugin, {len(cmds)} komut (/qcam OK), {len(data.get('insights') or [])} uyumluluk analizi"
+
+
+def test_live_ops_and_ubuntu_mc_runtime():
+    opener = get_auth_opener()
+    with opener.open(f"{PANEL_BASE}/api/live/status", timeout=6) as r:
+        if r.status != 200:
+            raise AssertionError(f"/api/live/status HTTP {r.status}")
+        st = json.loads(r.read().decode("utf-8"))
+    if not st.get("ok") or "activeJob" not in st:
+        raise AssertionError("/api/live/status beklenen yapıyı döndürmedi")
+    if not (ROOT / "vds-habitat" / "launcher" / "setup_mc_runtime.py").exists():
+        raise FileNotFoundError("setup_mc_runtime.py bulunamadı")
+    sh_txt = (ROOT / "install-ubuntu.sh").read_text(encoding="utf-8")
+    if "setup_mc_runtime.py" not in sh_txt:
+        raise AssertionError("install-ubuntu.sh içinde setup_mc_runtime.py eksik")
+    return f"Canlı SSE Monitör OK (log={len(st.get('logs') or [])}) + Ubuntu otomatik Fabric 1.21.4 runtime kurucu hazır"
+
+
 def main():
     check("1. Python Video/AI Paketleri", test_python_packages)
     check("2. QLineSoft v1.0 GLSL Shader Paketi", test_shader_package)
@@ -343,6 +373,8 @@ def main():
     check("13. Şifreli Panel Girişi & Port 3221", test_password_gate_and_port_3221)
     check("14. Optimizasyon (Gzip/Cache/BGM) & Mail Matrisi", test_optimization_and_email_matrix)
     check("15. CC0+MC SFX Paketi & Pro Viral Kurgu Motoru", test_sfx_pack_and_pro_editor)
+    check("16. Sunucu Plugin Okuma & Anlama (PluginInspector)", test_plugin_inspector_live)
+    check("17. Canlı İşlem Monitörü (SSE) & Ubuntu MC Runtime", test_live_ops_and_ubuntu_mc_runtime)
 
     passed = sum(1 for r in RESULTS if r["status"] == "PASS")
     failed = sum(1 for r in RESULTS if r["status"] == "FAIL")

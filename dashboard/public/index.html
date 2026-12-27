@@ -27,29 +27,37 @@
       </div>
 
       <nav class="nav">
-        <button class="nav-btn active" data-tab="habitat">
-          <span class="nav-icon">✦</span> Yaşam Alanı (VDS Core)
+        <div class="nav-group-label">Canlı Kontrol</div>
+        <button class="nav-btn active" data-tab="monitor">
+          <span class="nav-icon">◉</span> Canlı İzleme & Kontrol
         </button>
+        <button class="nav-btn" data-tab="habitat">
+          <span class="nav-icon">✦</span> Yaşam Alanı, Shader & Radar
+        </button>
+        <button class="nav-btn" data-tab="eye">
+          <span class="nav-icon">👁</span> Canlı Göz & RCON
+        </button>
+
+        <div class="nav-group-label">Sosyal Medya (15 Kanal)</div>
         <button class="nav-btn" data-tab="overview">
           <span class="nav-icon">◈</span> Genel Bakış & 5×3 Matris
         </button>
         <button class="nav-btn" data-tab="channels">
-          <span class="nav-icon">▤</span> 15 Kanal Yönetimi
+          <span class="nav-icon">▤</span> 15 Kanal & E-Posta
         </button>
         <button class="nav-btn" data-tab="studio">
-          <span class="nav-icon">✦</span> AI Video Stüdyosu
-        </button>
-        <button class="nav-btn" data-tab="eye">
-          <span class="nav-icon">👁</span> Canlı Göz & Kamera
+          <span class="nav-icon">🎬</span> AI Video Stüdyosu
         </button>
         <button class="nav-btn" data-tab="calendar">
           <span class="nav-icon">◷</span> İçerik Takvimi
         </button>
+
+        <div class="nav-group-label">Strateji & Altyapı</div>
         <button class="nav-btn" data-tab="competitor">
           <span class="nav-icon">◎</span> @craftavia Analizi
         </button>
         <button class="nav-btn" data-tab="infra">
-          <span class="nav-icon">⚙</span> Altyapı, Repolar & Skill
+          <span class="nav-icon">⚙</span> Altyapı & Repolar
         </button>
       </nav>
 
@@ -82,8 +90,130 @@
         </div>
       </header>
 
+      <!-- CANLI OPERASYON & DURUM ÇUBUĞU (HER SEKMEDE ÜSTTE GÖRÜNÜR) -->
+      <div class="mission-bar" id="liveMissionBar">
+        <div class="mission-job">
+          <span class="mission-dot" id="missionDot"></span>
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <strong id="missionTitle" style="font-size:13px">Sistem hazır — beklemede</strong>
+              <span class="badge badge-emerald" id="missionStage">Boşta</span>
+            </div>
+            <div class="mission-progress-wrap">
+              <div class="mission-progress-bar" id="missionProgress"></div>
+            </div>
+          </div>
+        </div>
+        <div class="mission-chips">
+          <span class="m-chip">MC: <b id="chipMc">Kontrol...</b></span>
+          <span class="m-chip">Harita: <b id="chipMap">-</b></span>
+          <span class="m-chip">Plugin: <b id="chipPlugins">-</b></span>
+          <span class="m-chip">Ses: <b>-16 LUFS</b></span>
+        </div>
+      </div>
+
+      <!-- TAB 00: CANLI İZLEME & KONTROL MERKEZİ (YENİ ANA SAYFA) -->
+      <section class="tab-panel active" id="tab-monitor">
+        <div class="two-col">
+          <!-- SOL: CANLI İŞLEM AKIŞI & HIZLI KOMUTLAR -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>1. Canlı İşlem Akışı & Anlık Terminal</h3>
+                <p class="muted">Şu an arka planda ne oluyor, video hangi aşamada, Minecraft nasıl açılıyor saniye saniye buradan izle.</p>
+              </div>
+              <span class="badge badge-emerald" id="sseStatusBadge">● CANLI BAĞLI</span>
+            </div>
+            <div class="studio-actions-row" style="margin-bottom:12px">
+              <button class="btn btn-primary btn-sm" id="btnMonTestVideo">🧪 Canlı Test Videosu Üret (Pro Edit)</button>
+              <button class="btn btn-gold btn-sm" id="btnMonPreviewMc">📸 Canlı MC Ekranını Gör</button>
+              <button class="btn btn-ghost btn-sm" id="btnMonLaunchMc">▶ MC Aç</button>
+              <button class="btn btn-danger btn-sm" id="btnMonStopMc">■ MC Kapat</button>
+            </div>
+            <div class="live-terminal" id="liveLogFeed"></div>
+          </div>
+
+          <!-- SAĞ: CANLI MC GÖZÜ + SON KURGULU VİDEO -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>2. Canlı Minecraft Ekranı & Son Kurgulu Video</h3>
+                <p class="muted">Solda açık Minecraft / Xvfb (:99) görüntüsü, sağda son kurgulanan temiz sesli 9:16 video.</p>
+              </div>
+              <span class="badge badge-gold" id="monMcStateBadge">MC BEKLEMEDE</span>
+            </div>
+            <div class="monitor-media-grid">
+              <div class="mc-viewport" id="monMcViewport">
+                <div class="muted">
+                  <div style="font-size:26px;margin-bottom:6px">👁️</div>
+                  <strong>Minecraft / Xvfb (:99) Canlı Önizleme</strong><br/>
+                  <span>"📸 Canlı MC Ekranını Gör" veya "▶ MC Aç" tuşuna basınca oyun ekranı anında burada görünür.</span>
+                </div>
+              </div>
+              <div>
+                <div class="phone-frame" id="monLatestVideoFrame" style="max-width:220px;margin:0 auto">
+                  <div class="phone-empty">
+                    <div class="phone-icon">▶</div>
+                    <span>Son video yükleniyor...</span>
+                  </div>
+                </div>
+                <div class="muted" id="monLatestVideoMeta" style="text-align:center;margin-top:8px;font-size:11px"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <!-- HARİTA ALGILAMA DURUMU + GERÇEK SUNUCU HARİTASI İÇE AKTAR -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>3. Harita Algılama & Gerçek Sunucu Haritası Aktar</h3>
+                <p class="muted">Botların haritanı algılayıp algılamadığını kontrol et veya ana sunucundan aldığın <code>.zip</code> / dünya klasörünü tek tıkla içeri al.</p>
+              </div>
+              <span class="badge badge-emerald" id="monMapBadge">ALGILANDI</span>
+            </div>
+            <div id="monMapSummary" class="status-bar" style="margin-top:0;margin-bottom:12px">Harita profili yükleniyor...</div>
+            <div class="form-grid">
+              <div class="field col-2">
+                <label>Gerçek Sunucu Harita Yolu (.zip veya dünya klasörü)</label>
+                <input id="impMapSource" class="input" placeholder="Örn: /root/trappvp/world veya C:\haritalar\trappvp.zip" />
+              </div>
+              <div class="field">
+                <label>Harita Profil Adı</label>
+                <input id="impMapZone" class="input" value="qlinemc_real_map" />
+              </div>
+              <div class="field" style="display:flex;align-items:flex-end;gap:8px">
+                <button class="btn btn-primary btn-sm full-w" id="btnImportMap">📦 Haritayı Aktar & Adapte Et</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+              <button class="btn btn-ghost btn-sm" data-goto="habitat">🗺️ 27×27 Canlı Radarı Aç →</button>
+              <button class="btn btn-gold btn-sm" id="btnMonScanAll">🌐 3D Haritayı Yeniden Tara</button>
+            </div>
+          </div>
+
+          <!-- SUNUCU PLUGİN ZEKASI (PLUGIN INSPECTOR) -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>4. Sunucu Plugin Zekası (Okuma & Anlama)</h3>
+                <p class="muted">Sunucudaki tüm <code>.jar</code> eklentilerini ve config'leri okuyup komutları, arenaları, warp'ları ve anticheat/giriş uyarılarını çıkarır.</p>
+              </div>
+              <span class="badge badge-gold" id="pluginCountBadge">0 Plugin</span>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:10px">
+              <input id="pluginDirInput" class="input" placeholder="plugins/ klasör yolu (örn: /root/sunucu/plugins)" />
+              <button class="btn btn-primary btn-sm" id="btnScanPlugins" style="white-space:nowrap">🔍 Pluginleri Oku</button>
+            </div>
+            <div class="insight-box" id="pluginInsightsBox"></div>
+            <div class="plugin-grid" id="pluginListGrid"></div>
+          </div>
+        </div>
+      </section>
+
       <!-- TAB 0: YAŞAM ALANI (VDS CORE — SOFT FLOW) -->
-      <section class="tab-panel active" id="tab-habitat">
+      <section class="tab-panel" id="tab-habitat">
         <div class="habitat-hero">
           <div style="display:flex;align-items:center;gap:16px">
             <div class="habitat-orb"><img src="/logo.png" alt="QLine Core" /></div>

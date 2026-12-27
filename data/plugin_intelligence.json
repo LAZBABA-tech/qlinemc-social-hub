@@ -1,0 +1,88 @@
+{
+  "ok": true,
+  "scanned_at": "2026-12-27T13:40:44Z",
+  "plugins_dir": "C:\\Users\\yusuf\\.gemini\\antigravity\\scratch\\qlinemc-social-hub\\test-server\\plugins",
+  "plugin_count": 3,
+  "command_count": 2,
+  "categories": {
+    "Kamera & Çekim": 1,
+    "Protokol & Sürüm": 2
+  },
+  "commands": [
+    "/qcam",
+    "/viaversion"
+  ],
+  "configs": {
+    "warps": [],
+    "arenas": [],
+    "kits": [],
+    "regions": [],
+    "config_folders": [
+      "bStats",
+      "spark",
+      "ViaBackwards",
+      "ViaVersion"
+    ]
+  },
+  "insights": [
+    {
+      "level": "ok",
+      "title": "Kamera Eklentisi Algılandı (QLineCam)",
+      "detail": "20-TPS smooth spline kamera komutları doğrudan kullanılabilir."
+    },
+    {
+      "level": "ok",
+      "title": "Çoklu Sürüm Desteği (ViaBackwards, ViaVersion)",
+      "detail": "Bağımsız 1.21.4 QLineBotLauncher ve 1.21.11 istemciler sorunsuz bağlanabilir."
+    }
+  ],
+  "plugins": [
+    {
+      "file": "QLineCam.jar",
+      "size_kb": 6.0,
+      "name": "QLineCam",
+      "version": "1.0.0",
+      "description": "QLineMC 20-TPS Smooth Cinematic Camera & TrapPvP Director Plugin",
+      "authors": [],
+      "commands": [
+        "/qcam"
+      ],
+      "descriptor": "plugin.yml",
+      "category": "Kamera & Çekim"
+    },
+    {
+      "file": "ViaBackwards-5.13.3-SNAPSHOT.jar",
+      "size_kb": 1413.2,
+      "name": "ViaBackwards",
+      "version": "5.13.3-SNAPSHOT",
+      "description": "Allows the connection of older clients to newer server versions for Minecraft servers.",
+      "authors": [
+        "Matsv",
+        "kennytv",
+        "Gerrygames",
+        "creeper123123321"
+      ],
+      "commands": [],
+      "descriptor": "plugin.yml",
+      "category": "Protokol & Sürüm"
+    },
+    {
+      "file": "ViaVersion-5.13.3-SNAPSHOT.jar",
+      "size_kb": 6475.8,
+      "name": "ViaVersion",
+      "version": "5.13.3-SNAPSHOT",
+      "description": "Allows the connection of newer clients to older server versions for Minecraft servers.",
+      "authors": [
+        "_MylesC",
+        "creeper123123321",
+        "Gerrygames",
+        "kennytv"
+      ],
+      "commands": [
+        "/viaversion"
+      ],
+      "descriptor": "plugin.yml",
+      "category": "Protokol & Sürüm"
+    }
+  ]
+}

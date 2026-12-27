@@ -63,9 +63,9 @@ fi
 echo "[3/7] Mineflayer + Pathfinder harita adaptasyon botları kuruluyor..."
 (cd "$ROOT_DIR/camera-eye/actor_bots" && npm install --no-audit --no-fund --silent)
 
-# 4. QLineSoft v1.0 VDS Shader paketi & CC0 Viral SFX + Müzik Paketi
-echo "[4/7] QLineSoft v1.0 shader ve CC0 Viral SFX + Müzik paketi kuruluyor..."
-"$PY_BIN" "$ROOT_DIR/vds-habitat/launcher/qline_launcher.py" --action build-shader >/dev/null
+# 4. Bağımsız MC 1.21.4 + Fabric + Sodium + Iris + QLineSoft v1.0 Shader + CC0 SFX Paketi
+echo "[4/7] Bağımsız MC 1.21.4 kamera runtime (Fabric+Sodium+Iris), shader ve CC0 SFX paketi kuruluyor..."
+"$PY_BIN" "$ROOT_DIR/vds-habitat/launcher/setup_mc_runtime.py" --width 540 --height 960 --rd 8 || "$PY_BIN" "$ROOT_DIR/vds-habitat/launcher/qline_launcher.py" --action build-shader >/dev/null
 "$PY_BIN" "$ROOT_DIR/video-engine/sfx_pack_manager.py" --action sync >/dev/null || true
 
 # 5. PaperMC 1.21.4 + ViaVersion + ViaBackwards (ana sunucu kurulumunda --skip-test-server ile atlanır)

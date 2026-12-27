@@ -154,6 +154,162 @@ function writeDb(data) {
 const apiCache = new Map();
 const cacheStats = { hits: 0, misses: 0 };
 
+// === CANLI İŞLEM & YAYIN MONİTÖRÜ (SSE + Gerçek Zamanlı Log Akışı) ===
+const PLUGIN_INTEL_PATH = path.join(ROOT_DIR, "data", "plugin_intelligence.json");
+const liveOps = {
+  activeJob: {
+    id: null,
+    type: "idle",
+    title: "Sistem hazır — beklemede",
+    stage: "Boşta",
+    progress: 0,
+    status: "idle",
+    startedAt: null,
+    updatedAt: new Date().toISOString(),
+    finishedAt: null,
+    resultUrl: null,
+    error: null,
+  },
+  recentJobs: [],
+  logs: [
+    {
+      ts: new Date().toISOString(),
+      level: "info",
+      stage: "Sistem",
+      text: "QLineMC Canlı Operasyon Monitörü hazır. Tüm çekim, harita tarama, MC açılış ve plugin analizleri buradan canlı izlenir.",
+    },
+  ],
+};
+const sseClients = new Set();
+
+function broadcastOps() {
+  const payload = `event: ops\ndata: ${JSON.stringify({ activeJob: liveOps.activeJob, logs: liveOps.logs.slice(0, 45), recentJobs: liveOps.recentJobs.slice(0, 8) })}\n\n`;
+  for (const client of sseClients) {
+    try {
+      client.write(payload);
+    } catch {
+      sseClients.delete(client);
+    }
+  }
+}
+
+function pushOpLog(text, level = "info", stage = "") {
+  const clean = String(text || "").trim();
+  if (!clean) return;
+  liveOps.logs.unshift({
+    ts: new Date().toISOString(),
+    level,
+    stage: stage || liveOps.activeJob.stage || "Sistem",
+    text: clean.slice(0, 400),
+  });
+  liveOps.logs = liveOps.logs.slice(0, 80);
+  broadcastOps();
+}
+
+function updateLiveJob(patch) {
+  liveOps.activeJob = {
+    ...liveOps.activeJob,
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  };
+  broadcastOps();
+}
+
+function startLiveJob(type, title, stage = "Başlatılıyor") {
+  const job = {
+    id: `job-${Date.now()}`,
+    type,
+    title,
+    stage,
+    progress: 8,
+    status: "running",
+    startedAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    finishedAt: null,
+    resultUrl: null,
+    error: null,
+  };
+  liveOps.activeJob = job;
+  pushOpLog(`▶ Başladı: ${title}`, "info", stage);
+  return job;
+}
+
+function finishLiveJob(ok, summary, resultUrl = null) {
+  const now = new Date().toISOString();
+  liveOps.activeJob = {
+    ...liveOps.activeJob,
+    status: ok ? "done" : "error",
+    stage: ok ? "Tamamlandı" : "Hata",
+    progress: ok ? 100 : liveOps.activeJob.progress,
+    finishedAt: now,
+    updatedAt: now,
+    resultUrl: resultUrl || liveOps.activeJob.resultUrl,
+    error: ok ? null : String(summary || "Bilinmeyen hata"),
+  };
+  liveOps.recentJobs.unshift({ ...liveOps.activeJob });
+  liveOps.recentJobs = liveOps.recentJobs.slice(0, 12);
+  pushOpLog(ok ? `✓ Tamamlandı: ${summary}` : `✕ Hata: ${summary}`, ok ? "success" : "error", ok ? "Bitti" : "Hata");
+}
+
+function runPythonLive(scriptName, args, baseDir, stageLabel) {
+  return new Promise((resolve, reject) => {
+    const scriptPath = path.join(baseDir, scriptName);
+    const proc = spawn(PY_BIN, [scriptPath, ...args], {
+      cwd: ROOT_DIR,
+      env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUNBUFFERED: "1" },
+    });
+    let stdout = "";
+    let stderr = "";
+    const handleChunk = (chunk, isErr) => {
+      const s = chunk.toString("utf-8");
+      if (isErr) stderr += s;
+      else stdout += s;
+      for (const line of s.split(/\r?\n/)) {
+        const t = line.trim();
+        if (!t || t.startsWith("{") || t.startsWith("}") || t.startsWith('"')) continue;
+        const stepM = t.match(/^\[(\d)\/(\d)\]\s*(.+)/);
+        if (stepM) {
+          const cur = Number(stepM[1]);
+          const tot = Math.max(1, Number(stepM[2]));
+          const pct = Math.min(95, Math.max(12, Math.round(((cur + 0.5) / (tot + 0.5)) * 100)));
+          updateLiveJob({ stage: stepM[3].slice(0, 72), progress: pct });
+        }
+        pushOpLog(t, isErr ? "warn" : "info", stageLabel);
+      }
+    };
+    proc.stdout.on("data", (d) => handleChunk(d, false));
+    proc.stderr.on("data", (d) => handleChunk(d, true));
+    proc.on("close", (code) => {
+      if (code !== 0) {
+        return reject(new Error(stderr.trim() || stdout.trim() || `Python çıkışı: ${code}`));
+      }
+      const trimmed = stdout.trim();
+      const jsonStart = trimmed.lastIndexOf("\n{");
+      const candidate = jsonStart !== -1 ? trimmed.slice(jsonStart + 1) : trimmed;
+      try {
+        resolve(JSON.parse(candidate));
+      } catch {
+        try {
+          resolve(JSON.parse(trimmed));
+        } catch {
+          resolve({ raw: trimmed });
+        }
+      }
+    });
+    proc.on("error", reject);
+  });
+}
+
+setInterval(() => {
+  for (const client of sseClients) {
+    try {
+      client.write(": ping\n\n");
+    } catch {
+      sseClients.delete(client);
+    }
+  }
+}, 20000);
+
 function getCached(key) {
   const entry = apiCache.get(key);
   if (entry && entry.exp > Date.now()) {
@@ -400,6 +556,164 @@ const server = http.createServer(async (req, res) => {
       }
       res.writeHead(302, { Location: "/login" });
       return res.end();
+    }
+
+    // === CANLI OPERASYON MONİTÖRÜ (SSE + CANLI MC EKRAN + ANLIK TEST VİDEOSU) ===
+    if (pathname === "/api/live/status" && req.method === "GET") {
+      return sendJson(
+        res,
+        200,
+        {
+          ok: true,
+          activeJob: liveOps.activeJob,
+          recentJobs: liveOps.recentJobs.slice(0, 8),
+          logs: liveOps.logs.slice(0, 50),
+          serverTime: new Date().toISOString(),
+        },
+        req
+      );
+    }
+
+    if (pathname === "/api/live/stream" && req.method === "GET") {
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        "Connection": "keep-alive",
+        "X-Accel-Buffering": "no",
+      });
+      res.write(`event: ops\ndata: ${JSON.stringify({ activeJob: liveOps.activeJob, logs: liveOps.logs.slice(0, 45), recentJobs: liveOps.recentJobs.slice(0, 8) })}\n\n`);
+      sseClients.add(res);
+      req.on("close", () => sseClients.delete(res));
+      return;
+    }
+
+    if (pathname === "/api/live/mc-preview" && req.method === "POST") {
+      const body = await readBody(req);
+      pushOpLog("📸 Canlı Minecraft / Xvfb ekran görüntüsü alınıyor...", "info", "MC Gözü");
+      const args = ["--action", "snapshot", "--out", path.join(SNAP_DIR, "live_mc_preview.png")];
+      if (body.title) args.push("--title", String(body.title));
+      const snap = await runPython("mc_capture.py", args, CAMERA_DIR);
+      const winInfo = await runPython("mc_capture.py", ["--action", "windows"], CAMERA_DIR).catch(() => ({ windows: [] }));
+      pushOpLog(`✓ Canlı ekran güncellendi (${snap.source || snap.platform || "ok"})`, "success", "MC Gözü");
+      return sendJson(
+        res,
+        200,
+        {
+          ok: true,
+          snapshotUrl: `/snapshots/live_mc_preview.png?t=${Date.now()}`,
+          source: snap.source,
+          platform: snap.platform,
+          windows: winInfo.windows || [],
+        },
+        req
+      );
+    }
+
+    if (pathname === "/api/live/test-video" && req.method === "POST") {
+      if (liveOps.activeJob.status === "running") {
+        return sendJson(res, 409, { error: `Şu an başka bir işlem çalışıyor: ${liveOps.activeJob.title}` }, req);
+      }
+      const body = await readBody(req);
+      const outName = `qlinemc_live_test_${Date.now()}.mp4`;
+      const outPath = path.join(OUTPUTS_DIR, outName);
+      const rawClips = fs
+        .readdirSync(RAW_DIR)
+        .filter((f) => /\.mp4$/i.test(f))
+        .map((f) => ({ name: f, mtime: fs.statSync(path.join(RAW_DIR, f)).mtimeMs }))
+        .sort((a, b) => b.mtime - a.mtime);
+
+      const job = startLiveJob("test_video", "Pro Viral Kurgu Test Videosu (-16 LUFS)", "Ses & Görsel Hazırlık");
+      (async () => {
+        try {
+          let resData;
+          if (rawClips.length > 0 && body.mode !== "scenes") {
+            const rawPath = path.join(RAW_DIR, rawClips[0].name);
+            pushOpLog(`Ham kayıt seçildi: ${rawClips[0].name} -> AI Yönetmen v2.1 başlıyor`, "info", "Pro Kurgu");
+            resData = await runPythonLive(
+              "ai_director.py",
+              [
+                "--input", rawPath,
+                "--output", outPath,
+                "--game-mode", String(body.gameMode || "TrapPvP"),
+                "--voice", String(body.voice || "enerjik_erkek"),
+                "--hint", String(body.hint || "QLineMC TrapPvP canlı test videosu"),
+              ],
+              ENGINE_DIR,
+              "Pro Kurgu"
+            );
+          } else {
+            const scDir = path.join(ROOT_DIR, "assets", "scenes", "trappvp_tuzak");
+            const scenes = fs.readdirSync(scDir).filter((f) => /\.(jpg|jpeg|png)$/i.test(f)).sort().map((f) => path.join(scDir, f));
+            resData = await runPythonLive(
+              "cinematic_scenes.py",
+              [
+                "--script", "Full Netherite oyuncu köprüden koştu, gizli piston tuzağını fark etmedi bile! QLineMC TrapPvP arenasında zeka her zaman kazanır!",
+                "--scenes", ...scenes,
+                "--output", outPath,
+                "--badge-sub", "QLINEMC TRAPPVP",
+                "--server-ip", "play.qlinemc.net",
+                "--hook-header", "GİZLİ PİSTON TUZAĞI!",
+                "--voice", "enerjik_erkek",
+              ],
+              ENGINE_DIR,
+              "Sinematik Kurgu"
+            );
+          }
+          const db = readDb();
+          const plan = resData.plan || {};
+          db.videos.unshift({
+            id: `vid-${Date.now()}`,
+            title: plan.title || "QLineMC Canlı Test Videosu",
+            pillarId: "trappvp",
+            format: "skit",
+            gameMode: String(body.gameMode || "TrapPvP"),
+            status: "Render Hazır",
+            targetChannels: ["ch-trap-tt", "ch-trap-ig", "ch-trap-yt"],
+            hook: plan.hook || "",
+            scriptText: (plan.cuts || []).map((c) => c.narration_tr).join(" "),
+            caption: plan.caption_tiktok || "",
+            captionInstagram: plan.caption_instagram || "",
+            hashtags: plan.hashtags || ["#minecraft", "#trappvp", "#qlinemc"],
+            badgeTop: "PLAY.QLINEMC.NET",
+            badgeSub: plan.badge_sub || "QLINEMC TRAPPVP",
+            canlandirma: false,
+            outputFile: `/outputs/${encodeURIComponent(outName)}`,
+            createdAt: new Date().toISOString(),
+          });
+          writeDb(db);
+          finishLiveJob(true, `Video hazır: ${outName} (${resData.duration || "?"} sn, -16 LUFS)`, `/outputs/${encodeURIComponent(outName)}`);
+        } catch (err) {
+          finishLiveJob(false, err.message);
+        }
+      })();
+      return sendJson(res, 202, { ok: true, job, message: "Canlı test videosu arka planda başlatıldı — ilerlemeyi monitörden izleyebilirsiniz." }, req);
+    }
+
+    // === SUNUCU PLUGİN OKUMA & ANLAMA API (PluginInspector) ===
+    if (pathname === "/api/plugins/status" && req.method === "GET") {
+      if (fs.existsSync(PLUGIN_INTEL_PATH)) {
+        return sendJson(res, 200, JSON.parse(fs.readFileSync(PLUGIN_INTEL_PATH, "utf-8")), req);
+      }
+      try {
+        const resScan = await runPython("plugin_inspector.py", [], CAMERA_DIR);
+        return sendJson(res, 200, resScan, req);
+      } catch (e) {
+        return sendJson(res, 200, { ok: false, plugin_count: 0, plugins: [], insights: [], error: e.message }, req);
+      }
+    }
+
+    if (pathname === "/api/plugins/scan" && req.method === "POST") {
+      const body = await readBody(req);
+      const targetDir = String(body.dir || path.join(ROOT_DIR, "test-server", "plugins")).trim();
+      startLiveJob("plugin_scan", `Sunucu Plugin Analizi (${targetDir})`, "JAR & Config Okunuyor");
+      try {
+        const result = await runPython("plugin_inspector.py", ["--dir", targetDir], CAMERA_DIR);
+        finishLiveJob(true, `${result.plugin_count} plugin, ${result.command_count} komut ve yapılandırma okundu.`);
+        return sendJson(res, 200, result, req);
+      } catch (err) {
+        finishLiveJob(false, err.message);
+        return sendJson(res, 400, { ok: false, error: err.message }, req);
+      }
     }
 
     // API endpoints
@@ -905,11 +1219,20 @@ const server = http.createServer(async (req, res) => {
       const args = ["--action", action, "--token", token];
       if (action === "launch") {
         args.push("--server", String(body.server || "127.0.0.1:25565"));
-        args.push("--profile", String(body.profile || "zenginadamlar"));
+        args.push("--profile", String(body.profile || "QLineCam"));
         if (body.softwareGl) args.push("--software-gl");
+        startLiveJob("mc_launch", `Bağımsız Minecraft Kamera Başlatılıyor (${body.server || "127.0.0.1:25565"})`, "QLineBotLauncher v2.0");
+      } else {
+        pushOpLog("■ QLineBotLauncher kapatılıyor...", "info", "MC Launcher");
       }
       const result = await runPython("qline_launcher.py", args, LAUNCHER_DIR);
-      return sendJson(res, 200, result);
+      invalidateCache("habitat:");
+      if (action === "launch") {
+        finishLiveJob(Boolean(result.ok), result.ok ? `Minecraft açıldı (PID ${result.pid}, Shader: ${result.shader})` : (result.error || "Başlatılamadı"));
+      } else {
+        pushOpLog("✓ QLineBotLauncher temizce durduruldu.", "success", "MC Launcher");
+      }
+      return sendJson(res, 200, result, req);
     }
 
     // === CANLI GÖZ, RCON KAMERA & AI YÖNETMEN API ===
@@ -1059,13 +1382,20 @@ const server = http.createServer(async (req, res) => {
       const port = String(Number(body.port || 25565));
       const zone = String(body.zone || "custom_map").trim().replace(/[^a-zA-Z0-9_-]/g, "_");
       const radius = String(Math.max(12, Math.min(34, Number(body.radius || 24))));
-      const result = await runPython(
-        "map_adapter.py",
-        ["--action", "scan", "--host", host, "--port", port, "--zone", zone, "--radius", radius],
-        CAMERA_DIR
-      );
-      invalidateCache("map:");
-      return sendJson(res, 200, result, req);
+      startLiveJob("map_scan", `3D Harita Tarama (${host}:${port} / ${zone})`, "QLineScout Bağlanıyor");
+      try {
+        const result = await runPython(
+          "map_adapter.py",
+          ["--action", "scan", "--host", host, "--port", port, "--zone", zone, "--radius", radius],
+          CAMERA_DIR
+        );
+        invalidateCache("map:");
+        finishLiveJob(true, `Harita algılandı: ${result.profile?.terrain_class || zone} (${result.profile?.stats?.clear_camera_angles || 0} kamera açısı)`);
+        return sendJson(res, 200, result, req);
+      } catch (err) {
+        finishLiveJob(false, err.message);
+        return sendJson(res, 500, { ok: false, error: err.message }, req);
+      }
     }
 
     if (pathname === "/api/map-adapter/scan-all-studio" && req.method === "POST") {
@@ -1118,11 +1448,18 @@ const server = http.createServer(async (req, res) => {
       const source = String(body.source || "").trim();
       const zone = String(body.zone || "qlinemc_real_map").trim().replace(/[^a-zA-Z0-9_-]/g, "_");
       if (!source) return sendJson(res, 400, { error: "Harita .zip veya klasör yolu (source) zorunludur." }, req);
-      const args = ["--source", source, "--zone", zone];
-      if (body.scan) args.push("--scan");
-      const result = await runPython("import_server_map.py", args, CAMERA_DIR);
-      invalidateCache("map:");
-      return sendJson(res, 200, result, req);
+      startLiveJob("map_import", `Gerçek Sunucu Haritası İçe Aktarılıyor (${zone})`, "Harita Kopyalanıyor");
+      try {
+        const args = ["--source", source, "--zone", zone];
+        if (body.scan) args.push("--scan");
+        const result = await runPython("import_server_map.py", args, CAMERA_DIR);
+        invalidateCache("map:");
+        finishLiveJob(true, `Harita aktarıldı (${result.region_files || 0} region, zone: ${zone})`);
+        return sendJson(res, 200, result, req);
+      } catch (err) {
+        finishLiveJob(false, err.message);
+        return sendJson(res, 400, { ok: false, error: err.message }, req);
+      }
     }
 
     if (pathname === "/api/eye/autonomous" && req.method === "POST") {
