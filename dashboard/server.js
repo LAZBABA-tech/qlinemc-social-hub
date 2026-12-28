@@ -308,7 +308,60 @@ setInterval(() => {
       sseClients.delete(client);
     }
   }
-}, 20000);
+}, 30000);
+
+const SOCIAL_APIS_PATH = path.join(ROOT_DIR, "data", "social_apis.json");
+
+function readSocialApis() {
+  const def = {
+    publicBaseUrl: "",
+    youtube: { enabled: false, clientSecretPath: "data/credentials/youtube_client_secret.json", tokenPath: "data/credentials/youtube_token.json", privacy: "public" },
+    instagram: { enabled: false, accessToken: "", igUserId: "" },
+    tiktok: { enabled: false, accessToken: "", privacyLevel: "PUBLIC_TO_EVERYONE", postMode: "direct" },
+    channelOverrides: {},
+  };
+  if (!fs.existsSync(SOCIAL_APIS_PATH)) return def;
+  try {
+    const d = JSON.parse(fs.readFileSync(SOCIAL_APIS_PATH, "utf-8"));
+    return {
+      ...def,
+      ...d,
+      youtube: { ...def.youtube, ...(d.youtube || {}) },
+      instagram: { ...def.instagram, ...(d.instagram || {}) },
+      tiktok: { ...def.tiktok, ...(d.tiktok || {}) },
+    };
+  } catch {
+    return def;
+  }
+}
+
+function maskSecret(s) {
+  const v = String(s || "").trim();
+  if (!v) return "";
+  if (v.length <= 10) return "••••••";
+  return `${v.slice(0, 5)}••••${v.slice(-4)}`;
+}
+
+function computeNextTimerSlot(hours = [12, 17, 21]) {
+  const sorted = [...new Set((hours || [12, 17, 21]).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 23))].sort((a, b) => a - b);
+  if (!sorted.length) return { nextSlotLabel: "-", secondsUntil: null };
+  const trDate = new Date(Date.now() + 3 * 3600 * 1000);
+  const curH = trDate.getUTCHours();
+  const curM = trDate.getUTCMinutes();
+  const curS = trDate.getUTCSeconds();
+  let targetH = sorted.find((h) => h > curH || (h === curH && curM === 0 && curS < 10));
+  let dayOffset = 0;
+  if (targetH === undefined) {
+    targetH = sorted[0];
+    dayOffset = 1;
+  }
+  const diffSec = Math.max(0, dayOffset * 86400 + targetH * 3600 - (curH * 3600 + curM * 60 + curS));
+  return {
+    nextSlotLabel: `${dayOffset === 0 ? "Bugün" : "Yarın"} ${String(targetH).padStart(2, "0")}:00 TR`,
+    nextHour: targetH,
+    secondsUntil: diffSec,
+  };
+}
 
 function getCached(key) {
   const entry = apiCache.get(key);
@@ -548,6 +601,20 @@ const server = http.createServer(async (req, res) => {
       return fs.createReadStream(loginFile).pipe(res);
     }
 
+    // İmzalı geçici MP4 erişimi (yalnızca Meta Instagram Graph / TikTok API video çekimi için, 45 dk geçerli!)
+    const pubMediaMatch = pathname.match(/^\/public-media\/(\d+)\.([a-f0-9]{64})\/([^/]+)$/);
+    if (pubMediaMatch && req.method === "GET") {
+      const [, expStr, sig, rawName] = pubMediaMatch;
+      const safeName = path.basename(decodeURIComponent(rawName));
+      const expected = crypto.createHmac("sha256", SESSION_SECRET).update(`${expStr}:${safeName}`).digest("hex");
+      const validTime = Number(expStr) * 1000 > Date.now();
+      const validSig = sig.length === expected.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+      if (!validTime || !validSig) {
+        return sendJson(res, 403, { error: "Geçersiz veya süresi dolmuş medya imzası." });
+      }
+      return serveVideoWithRange(req, res, path.join(OUTPUTS_DIR, safeName));
+    }
+
     // Giriş sayfasının ihtiyaç duyduğu statik dosyalar hariç tüm isteklerde oturum zorunlu!
     const publicAssets = new Set(["/logo.png", "/styles.css"]);
     if (!publicAssets.has(pathname) && !isAuthenticated(req)) {
@@ -687,6 +754,117 @@ const server = http.createServer(async (req, res) => {
         }
       })();
       return sendJson(res, 202, { ok: true, job, message: "Canlı test videosu arka planda başlatıldı — ilerlemeyi monitörden izleyebilirsiniz." }, req);
+    }
+
+    // === ÇOKLU PLATFORM API KASASI (YouTube / Instagram Graph / TikTok) ===
+    if (pathname === "/api/social-apis/config" && req.method === "GET") {
+      const cfg = readSocialApis();
+      let liveStatus = {};
+      try {
+        liveStatus = await runPython("social_publisher.py", ["--action", "status"], ENGINE_DIR);
+      } catch (e) {
+        liveStatus = { ok: false, error: e.message };
+      }
+      return sendJson(
+        res,
+        200,
+        {
+          ok: true,
+          publicBaseUrl: cfg.publicBaseUrl || "",
+          youtube: {
+            enabled: Boolean(cfg.youtube.enabled),
+            privacy: cfg.youtube.privacy || "public",
+            configured: Boolean(liveStatus?.platforms?.youtube?.configured),
+          },
+          instagram: {
+            enabled: Boolean(cfg.instagram.enabled),
+            igUserId: cfg.instagram.igUserId || "",
+            accessTokenMasked: maskSecret(cfg.instagram.accessToken),
+            configured: Boolean(cfg.instagram.accessToken && cfg.instagram.igUserId),
+          },
+          tiktok: {
+            enabled: Boolean(cfg.tiktok.enabled),
+            postMode: cfg.tiktok.postMode || "direct",
+            privacyLevel: cfg.tiktok.privacyLevel || "PUBLIC_TO_EVERYONE",
+            accessTokenMasked: maskSecret(cfg.tiktok.accessToken),
+            configured: Boolean(cfg.tiktok.accessToken),
+          },
+          activeChannelsByPlatform: liveStatus.activeChannelsByPlatform || { TikTok: 0, Instagram: 0, YouTube: 0 },
+          totalActiveChannels: liveStatus.totalActiveChannels || 0,
+        },
+        req
+      );
+    }
+
+    if (pathname === "/api/social-apis/config" && req.method === "POST") {
+      const body = await readBody(req);
+      const cur = readSocialApis();
+      const cleanSecret = (incoming, existing) => {
+        const s = String(incoming ?? "").trim();
+        if (!s || s.includes("••••")) return existing || "";
+        return s;
+      };
+      const next = {
+        ...cur,
+        publicBaseUrl: String(body.publicBaseUrl ?? cur.publicBaseUrl ?? "").trim().replace(/\/+$/, ""),
+        youtube: {
+          ...cur.youtube,
+          enabled: body.youtube?.enabled !== undefined ? Boolean(body.youtube.enabled) : cur.youtube.enabled,
+          privacy: String(body.youtube?.privacy || cur.youtube.privacy || "public"),
+        },
+        instagram: {
+          ...cur.instagram,
+          enabled: body.instagram?.enabled !== undefined ? Boolean(body.instagram.enabled) : cur.instagram.enabled,
+          igUserId: String(body.instagram?.igUserId ?? cur.instagram.igUserId ?? "").trim(),
+          accessToken: cleanSecret(body.instagram?.accessToken, cur.instagram.accessToken),
+        },
+        tiktok: {
+          ...cur.tiktok,
+          enabled: body.tiktok?.enabled !== undefined ? Boolean(body.tiktok.enabled) : cur.tiktok.enabled,
+          postMode: String(body.tiktok?.postMode || cur.tiktok.postMode || "direct"),
+          privacyLevel: String(body.tiktok?.privacyLevel || cur.tiktok.privacyLevel || "PUBLIC_TO_EVERYONE"),
+          accessToken: cleanSecret(body.tiktok?.accessToken, cur.tiktok.accessToken),
+        },
+      };
+      // Opsiyonel YouTube client_secret.json yapıştırma desteği
+      if (body.youtube?.clientSecretJson && String(body.youtube.clientSecretJson).trim().startsWith("{")) {
+        const credDir = path.join(ROOT_DIR, "data", "credentials");
+        fs.mkdirSync(credDir, { recursive: true });
+        fs.writeFileSync(path.join(credDir, "youtube_client_secret.json"), String(body.youtube.clientSecretJson).trim(), "utf-8");
+      }
+      writeJsonAtomic(SOCIAL_APIS_PATH, next);
+      if (process.platform !== "win32") {
+        try { fs.chmodSync(SOCIAL_APIS_PATH, 0o600); } catch {}
+      }
+      pushOpLog("🔑 Platform API ayarları kaydedildi (YouTube/IG/TikTok).", "success", "API Kasa");
+      return sendJson(res, 200, { ok: true, saved: true }, req);
+    }
+
+    if (pathname === "/api/social-apis/publish-latest" && req.method === "POST") {
+      const body = await readBody(req);
+      const outputs = getSystemInfo().outputs;
+      if (!outputs.length) return sendJson(res, 404, { error: "Paylaşılacak kurgulu video bulunamadı." }, req);
+      const latest = outputs[0];
+      const db = readDb();
+      const vidRec = (db.videos || []).find((v) => v.outputFile === latest.url) || {};
+      const dryRun = Boolean(body.dryRun);
+      startLiveJob("social_publish", `${dryRun ? "[TEST] " : ""}Aktif Hesaplara Paylaşım: ${latest.name}`, "API Gönderimi");
+      try {
+        const args = [
+          "--action", "publish",
+          "--video", path.join(OUTPUTS_DIR, latest.name),
+          "--title", String(vidRec.title || "QLineMC TrapPvP"),
+          "--caption-tiktok", String(vidRec.caption || "QLineMC TrapPvP! IP: play.qlinemc.net #minecraft #trappvp #qlinemc"),
+          "--caption-instagram", String(vidRec.captionInstagram || "QLineMC TrapPvP! Sunucu: QLineMC #minecraft #trappvp #qlinemc"),
+        ];
+        if (dryRun) args.push("--dry-run");
+        const pubRes = await runPython("social_publisher.py", args, ENGINE_DIR);
+        finishLiveJob(true, `Paylaşım tamamlandı: ${pubRes.published_count || 0}/${pubRes.active_channels_found || 0} aktif kanal`);
+        return sendJson(res, 200, pubRes, req);
+      } catch (err) {
+        finishLiveJob(false, err.message);
+        return sendJson(res, 500, { ok: false, error: err.message }, req);
+      }
     }
 
     // === SUNUCU PLUGİN OKUMA & ANLAMA API (PluginInspector) ===
@@ -1092,7 +1270,7 @@ const server = http.createServer(async (req, res) => {
       if (!launcher) {
         try {
           launcher = await runPython("qline_launcher.py", ["--action", "status"], LAUNCHER_DIR);
-          setCached("habitat:launcher", launcher, 15000);
+          setCached("habitat:launcher", launcher, 45000);
         } catch (e) {
           launcher = { ok: false, error: e.message };
         }
@@ -1162,7 +1340,21 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === "/api/autopilot" && req.method === "GET") {
       const ap = path.join(ROOT_DIR, "data", "autopilot.json");
-      return sendJson(res, 200, fs.existsSync(ap) ? JSON.parse(fs.readFileSync(ap, "utf-8")) : { enabled: false, notifications: [] }, req);
+      const raw = fs.existsSync(ap) ? JSON.parse(fs.readFileSync(ap, "utf-8")) : { enabled: false, notifications: [] };
+      const hours = raw.scheduleHours || [12, 17, 21];
+      return sendJson(
+        res,
+        200,
+        {
+          autoPublish: true,
+          lowResourceMode: true,
+          productionMode: "auto_smart",
+          ...raw,
+          timer: computeNextTimerSlot(hours),
+          panelRssMB: Math.round(process.memoryUsage().rss / (1024 * 1024)),
+        },
+        req
+      );
     }
 
     if (pathname === "/api/autopilot/config" && req.method === "POST") {
@@ -1173,14 +1365,25 @@ const server = http.createServer(async (req, res) => {
         .split(",")
         .map((s) => Number(s.trim()))
         .filter((n) => Number.isInteger(n) && n >= 0 && n <= 23);
+      const validModes = new Set(["low_cpu_cinematic", "auto_smart", "real_mc_capture"]);
       const next = {
         ...cur,
-        enabled: body.enabled !== undefined ? Boolean(body.enabled) : cur.enabled,
+        enabled: body.enabled !== undefined ? Boolean(body.enabled) : Boolean(cur.enabled),
+        autoPublish: body.autoPublish !== undefined ? Boolean(body.autoPublish) : (cur.autoPublish !== false),
+        lowResourceMode: body.lowResourceMode !== undefined ? Boolean(body.lowResourceMode) : true,
+        productionMode: validModes.has(body.productionMode) ? body.productionMode : (cur.productionMode || "auto_smart"),
         scheduleHours: hours.length ? hours : [12, 17, 21],
         discordWebhookUrl: String(body.discordWebhookUrl ?? cur.discordWebhookUrl ?? "").trim(),
       };
       writeJsonAtomic(ap, next);
-      return sendJson(res, 200, { ok: true, autopilot: next }, req);
+      pushOpLog(
+        next.enabled
+          ? `🟢 OTONOM SİSTEM AÇILDI! Saatler: ${next.scheduleHours.join(", ")} TR • Mod: ${next.productionMode} • Oto-Paylaşım: ${next.autoPublish ? "AÇIK" : "KAPALI"}`
+          : "⏸️ Otonom Sistem durduruldu (bekleme modunda).",
+        next.enabled ? "success" : "warn",
+        "Otopilot"
+      );
+      return sendJson(res, 200, { ok: true, autopilot: { ...next, timer: computeNextTimerSlot(next.scheduleHours) } }, req);
     }
 
     if (pathname === "/api/autopilot/test-notify" && req.method === "POST") {
@@ -1243,7 +1446,7 @@ const server = http.createServer(async (req, res) => {
         winInfo = { windows: [], selected: "" };
         try {
           winInfo = await runPython("mc_capture.py", ["--action", "windows"], CAMERA_DIR);
-          setCached("eye:windows", winInfo, 10000);
+          setCached("eye:windows", winInfo, 30000);
         } catch {}
       }
       const rawClips = fs
@@ -1370,7 +1573,7 @@ const server = http.createServer(async (req, res) => {
       let result = fresh ? null : getCached("map:summary");
       if (!result) {
         result = await runPython("map_adapter.py", ["--action", "summary"], CAMERA_DIR);
-        setCached("map:summary", result, 20000);
+        setCached("map:summary", result, 60000);
       }
       return sendJson(res, 200, result, req);
     }

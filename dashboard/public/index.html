@@ -114,6 +114,37 @@
 
       <!-- TAB 00: CANLI İZLEME & KONTROL MERKEZİ (YENİ ANA SAYFA) -->
       <section class="tab-panel active" id="tab-monitor">
+        <!-- TEK ŞALTER OTONOM SİSTEM & CANLI GERİ SAYIM ZAMANLAYICI -->
+        <div class="master-switch-hero" id="masterHeroBox">
+          <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+            <button class="switch-big on" id="btnMasterToggle">🟢 OTONOM SİSTEM AÇIK</button>
+            <div>
+              <div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em">Sonraki Otomatik Paylaşıma Kalan (TR)</div>
+              <div class="timer-clock" id="masterCountdown">--:--:--</div>
+              <div class="muted" id="masterNextMeta" style="font-size:12px;margin-top:2px">Yükleniyor...</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+            <div class="field" style="min-width:170px">
+              <label>Üretim Sistemi (Düşük Kaynak)</label>
+              <select id="masterMode" class="select">
+                <option value="low_cpu_cinematic">🌿 Ultra Düşük CPU (3D Pro — %0 MC Yükü)</option>
+                <option value="auto_smart" selected>⚡ Akıllı Oto (Ham Kayıt / 3D Pro)</option>
+                <option value="real_mc_capture">🎥 Canlı MC Kamera + Botlar</option>
+              </select>
+            </div>
+            <div class="field" style="min-width:130px">
+              <label>Günlük Saatler (TR)</label>
+              <input id="masterHours" class="input" value="12, 17, 21" />
+            </div>
+            <label class="checkbox-label" style="padding-bottom:10px">
+              <input type="checkbox" id="masterAutoPub" checked />
+              <span style="font-size:12px">Aktif Hesaplara Oto-Paylaş</span>
+            </label>
+            <button class="btn btn-primary btn-sm" id="btnMasterSave" style="margin-bottom:2px">💾 Zamanlayıcıyı Kaydet</button>
+          </div>
+        </div>
+
         <div class="two-col">
           <!-- SOL: CANLI İŞLEM AKIŞI & HIZLI KOMUTLAR -->
           <div class="card">
@@ -208,6 +239,66 @@
             </div>
             <div class="insight-box" id="pluginInsightsBox"></div>
             <div class="plugin-grid" id="pluginListGrid"></div>
+          </div>
+        </div>
+
+        <!-- TEK SEFERLİK PLATFORM API KASASI (YouTube / Instagram Graph / TikTok) -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>5. Platform API Bağlantı Merkezi (YouTube Shorts • Instagram Reels • TikTok)</h3>
+              <p class="muted">Tokenlarını 1 kez buraya girip kaydet — yukarıdaki <strong>OTONOM SİSTEM</strong> şalteri açık olduğu sürece her gün seçtiğin saatlerde tüm <strong>Aktif</strong> hesaplara otomatik paylaşım yapılır.</p>
+            </div>
+            <span class="badge badge-emerald" id="apiActiveChannelsBadge">0 Aktif Hesap</span>
+          </div>
+          <div class="form-grid" style="margin-bottom:10px">
+            <div class="field col-2">
+              <label>Panel Dış Erişim Adresi (Instagram/TikTok API'nin videoyu çekmesi için — örn: https://panel.qlinemc.net veya http://87.76.136.48:3221)</label>
+              <input id="apiPublicBase" class="input" placeholder="http://87.76.136.48:3221" />
+            </div>
+          </div>
+          <div class="api-plat-grid">
+            <div class="api-plat-box">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>▶ YouTube Shorts API</strong>
+                <span class="badge badge-yt" id="apiYtState">Bekliyor</span>
+              </div>
+              <label class="checkbox-label"><input type="checkbox" id="apiYtEnabled" /> <span style="font-size:12px">YouTube Oto-Paylaşım Aktif</span></label>
+              <select id="apiYtPrivacy" class="select">
+                <option value="public">Herkese Açık (Public)</option>
+                <option value="unlisted">Liste Dışı (Test)</option>
+                <option value="private">Gizli (Taslak)</option>
+              </select>
+              <textarea id="apiYtSecretJson" class="textarea" rows="2" placeholder="Opsiyonel: Google OAuth client_secret.json içeriğini yapıştır"></textarea>
+            </div>
+
+            <div class="api-plat-box">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>📸 Instagram Reels (Meta Graph)</strong>
+                <span class="badge badge-ig" id="apiIgState">Bekliyor</span>
+              </div>
+              <label class="checkbox-label"><input type="checkbox" id="apiIgEnabled" /> <span style="font-size:12px">Instagram Oto-Paylaşım (Linksiz)</span></label>
+              <input id="apiIgUserId" class="input" placeholder="Instagram Business Account ID" />
+              <input id="apiIgToken" class="input" type="password" placeholder="Meta Graph Access Token" />
+            </div>
+
+            <div class="api-plat-box">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>🎵 TikTok Content Posting API</strong>
+                <span class="badge badge-tt" id="apiTtState">Bekliyor</span>
+              </div>
+              <label class="checkbox-label"><input type="checkbox" id="apiTtEnabled" /> <span style="font-size:12px">TikTok Oto-Paylaşım Aktif</span></label>
+              <select id="apiTtMode" class="select">
+                <option value="direct">Doğrudan Yayınla (Direct Post)</option>
+                <option value="inbox_draft">Taslak Kutusuna Gönder (Inbox)</option>
+              </select>
+              <input id="apiTtToken" class="input" type="password" placeholder="TikTok Bearer Access Token" />
+            </div>
+          </div>
+          <div class="studio-actions-row" style="margin-top:12px">
+            <button class="btn btn-primary btn-sm" id="btnSaveSocialApis">💾 API Ayarlarını Kaydet</button>
+            <button class="btn btn-gold btn-sm" id="btnPublishLatestDry">🧪 Aktif Hesap Paylaşım Simülasyonu</button>
+            <button class="btn btn-ghost btn-sm" id="btnPublishLatestReal">🚀 Son Videoyu Aktif Hesaplara Şimdi Paylaş</button>
           </div>
         </div>
       </section>

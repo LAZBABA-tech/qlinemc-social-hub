@@ -91,25 +91,65 @@ async function loadState() {
   loadAutopilotStatus();
   loadMapAdapter();
   loadPluginIntel();
+  loadSocialApis();
+}
+
+let countdownSec = null;
+function fmtCountdown(sec) {
+  if (sec === null || sec === undefined || Number.isNaN(sec)) return "--:--:--";
+  const s = Math.max(0, Math.floor(sec));
+  const h = String(Math.floor(s / 3600)).padStart(2, "0");
+  const m = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+  const r = String(s % 60).padStart(2, "0");
+  return `${h}:${m}:${r}`;
 }
 
 async function loadAutopilotStatus() {
   try {
     const res = await fetch("/api/autopilot");
     const ap = await res.json();
-    document.getElementById("apHours").value = (ap.scheduleHours || [12, 17, 21]).join(", ");
-    document.getElementById("apWebhook").value = ap.discordWebhookUrl || "";
-    document.getElementById("apEnabled").checked = Boolean(ap.enabled);
+    const hrsStr = (ap.scheduleHours || [12, 17, 21]).join(", ");
+    if (document.getElementById("apHours")) document.getElementById("apHours").value = hrsStr;
+    if (document.getElementById("apWebhook")) document.getElementById("apWebhook").value = ap.discordWebhookUrl || "";
+    if (document.getElementById("apEnabled")) document.getElementById("apEnabled").checked = Boolean(ap.enabled);
     const badge = document.getElementById("apBadge");
     if (badge) badge.textContent = ap.enabled ? "OTOPİLOT AKTİF" : "DURAKLATILDI";
+
+    // Master Switch Hero & Live Countdown Timer
+    const hero = document.getElementById("masterHeroBox");
+    const mBtn = document.getElementById("btnMasterToggle");
+    const mMode = document.getElementById("masterMode");
+    const mHrs = document.getElementById("masterHours");
+    const mPub = document.getElementById("masterAutoPub");
+    const mMeta = document.getElementById("masterNextMeta");
+    if (hero) hero.classList.toggle("paused", !ap.enabled);
+    if (mBtn) {
+      mBtn.className = `switch-big ${ap.enabled ? "on" : "off"}`;
+      mBtn.dataset.enabled = ap.enabled ? "1" : "0";
+      mBtn.textContent = ap.enabled ? "🟢 OTONOM SİSTEM AÇIK" : "⏸️ OTONOM SİSTEM KAPALI (AÇ)";
+    }
+    if (mMode && ap.productionMode) mMode.value = ap.productionMode;
+    if (mHrs) mHrs.value = hrsStr;
+    if (mPub) mPub.checked = ap.autoPublish !== false;
+    countdownSec = ap.enabled ? (ap.timer?.secondsUntil ?? null) : null;
+    const cdEl = document.getElementById("masterCountdown");
+    if (cdEl) cdEl.textContent = ap.enabled ? fmtCountdown(countdownSec) : "DURAKLATILDI";
+    if (mMeta) {
+      mMeta.textContent = ap.enabled
+        ? `Sıradaki: ${ap.timer?.nextSlotLabel || "-"} • Panel RAM: ${ap.panelRssMB || "?"} MB (Düşük Kaynak)`
+        : `Açıldığında ${hrsStr} TR saatlerinde otomatik çalışır • Panel RAM: ${ap.panelRssMB || "?"} MB`;
+    }
+
     const list = document.getElementById("apNotifList");
     const items = ap.notifications || [];
-    list.innerHTML = items.slice(0, 6).map((n) => `
-      <div class="hook-item">
-        <div><strong>${escapeHtml(n.title)}</strong><div class="muted">${escapeHtml(n.message)}</div></div>
-        <span class="badge ${n.level === "error" ? "badge-yt" : n.level === "success" ? "badge-emerald" : "badge-gold"}">${escapeHtml((n.time || "").slice(11, 16))}</span>
-      </div>
-    `).join("") || `<p class="muted">Henüz bildirim yok.</p>`;
+    if (list) {
+      list.innerHTML = items.slice(0, 6).map((n) => `
+        <div class="hook-item">
+          <div><strong>${escapeHtml(n.title)}</strong><div class="muted">${escapeHtml(n.message)}</div></div>
+          <span class="badge ${n.level === "error" ? "badge-yt" : n.level === "success" ? "badge-emerald" : "badge-gold"}">${escapeHtml((n.time || "").slice(11, 16))}</span>
+        </div>
+      `).join("") || `<p class="muted">Henüz bildirim yok.</p>`;
+    }
   } catch {}
 }
 
@@ -1643,11 +1683,138 @@ document.getElementById("btnMonLaunchMc")?.addEventListener("click", () => docum
 document.getElementById("btnMonStopMc")?.addEventListener("click", () => document.getElementById("btnStopBot")?.click());
 document.getElementById("btnMonScanAll")?.addEventListener("click", () => document.getElementById("btnScanAllStudio")?.click());
 
+async function loadSocialApis() {
+  try {
+    const res = await fetch("/api/social-apis/config");
+    if (!res.ok) return;
+    const d = await res.json();
+    if (document.getElementById("apiPublicBase")) document.getElementById("apiPublicBase").value = d.publicBaseUrl || "";
+    if (document.getElementById("apiYtEnabled")) document.getElementById("apiYtEnabled").checked = Boolean(d.youtube?.enabled);
+    if (document.getElementById("apiYtPrivacy")) document.getElementById("apiYtPrivacy").value = d.youtube?.privacy || "public";
+    if (document.getElementById("apiYtState")) document.getElementById("apiYtState").textContent = d.youtube?.configured ? "✓ Hazır" : "Token Bekliyor";
+    if (document.getElementById("apiIgEnabled")) document.getElementById("apiIgEnabled").checked = Boolean(d.instagram?.enabled);
+    if (document.getElementById("apiIgUserId")) document.getElementById("apiIgUserId").value = d.instagram?.igUserId || "";
+    if (document.getElementById("apiIgToken") && d.instagram?.accessTokenMasked) document.getElementById("apiIgToken").placeholder = d.instagram.accessTokenMasked;
+    if (document.getElementById("apiIgState")) document.getElementById("apiIgState").textContent = d.instagram?.configured ? "✓ Hazır" : "Token Bekliyor";
+    if (document.getElementById("apiTtEnabled")) document.getElementById("apiTtEnabled").checked = Boolean(d.tiktok?.enabled);
+    if (document.getElementById("apiTtMode")) document.getElementById("apiTtMode").value = d.tiktok?.postMode || "direct";
+    if (document.getElementById("apiTtToken") && d.tiktok?.accessTokenMasked) document.getElementById("apiTtToken").placeholder = d.tiktok.accessTokenMasked;
+    if (document.getElementById("apiTtState")) document.getElementById("apiTtState").textContent = d.tiktok?.configured ? "✓ Hazır" : "Token Bekliyor";
+    const ab = document.getElementById("apiActiveChannelsBadge");
+    if (ab) {
+      const m = d.activeChannelsByPlatform || {};
+      ab.textContent = `${d.totalActiveChannels || 0} Aktif Hesap (TT:${m.TikTok || 0} • IG:${m.Instagram || 0} • YT:${m.YouTube || 0})`;
+    }
+  } catch {}
+}
+
+document.getElementById("btnMasterToggle")?.addEventListener("click", async () => {
+  const btn = document.getElementById("btnMasterToggle");
+  const nextEnabled = btn.dataset.enabled !== "1";
+  const res = await fetch("/api/autopilot/config", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      enabled: nextEnabled,
+      productionMode: document.getElementById("masterMode")?.value || "auto_smart",
+      scheduleHours: document.getElementById("masterHours")?.value || "12, 17, 21",
+      autoPublish: document.getElementById("masterAutoPub")?.checked !== false,
+      lowResourceMode: true,
+    }),
+  });
+  if (res.ok) {
+    toast(nextEnabled ? "🟢 Otonom Sistem AÇILDI! Zamanlayıcı devrede." : "⏸️ Otonom Sistem durduruldu.");
+    loadAutopilotStatus();
+  }
+});
+
+document.getElementById("btnMasterSave")?.addEventListener("click", async () => {
+  const btn = document.getElementById("btnMasterToggle");
+  const res = await fetch("/api/autopilot/config", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      enabled: btn?.dataset.enabled === "1",
+      productionMode: document.getElementById("masterMode")?.value || "auto_smart",
+      scheduleHours: document.getElementById("masterHours")?.value || "12, 17, 21",
+      autoPublish: document.getElementById("masterAutoPub")?.checked !== false,
+      lowResourceMode: true,
+    }),
+  });
+  if (res.ok) {
+    toast("✓ Zamanlayıcı ve üretim sistemi kaydedildi!");
+    loadAutopilotStatus();
+  }
+});
+
+document.getElementById("btnSaveSocialApis")?.addEventListener("click", async () => {
+  const payload = {
+    publicBaseUrl: document.getElementById("apiPublicBase").value.trim(),
+    youtube: {
+      enabled: document.getElementById("apiYtEnabled").checked,
+      privacy: document.getElementById("apiYtPrivacy").value,
+      clientSecretJson: document.getElementById("apiYtSecretJson").value.trim(),
+    },
+    instagram: {
+      enabled: document.getElementById("apiIgEnabled").checked,
+      igUserId: document.getElementById("apiIgUserId").value.trim(),
+      accessToken: document.getElementById("apiIgToken").value.trim(),
+    },
+    tiktok: {
+      enabled: document.getElementById("apiTtEnabled").checked,
+      postMode: document.getElementById("apiTtMode").value,
+      accessToken: document.getElementById("apiTtToken").value.trim(),
+    },
+  };
+  const res = await fetch("/api/social-apis/config", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (res.ok) {
+    document.getElementById("apiIgToken").value = "";
+    document.getElementById("apiTtToken").value = "";
+    document.getElementById("apiYtSecretJson").value = "";
+    toast("✓ Platform API ayarları güvenli kasaya kaydedildi!");
+    loadSocialApis();
+  } else {
+    toast("API kaydetme hatası");
+  }
+});
+
+async function triggerPublishLatest(dryRun) {
+  toast(dryRun ? "🧪 Aktif hesap paylaşım simülasyonu çalışıyor..." : "🚀 Son video tüm aktif hesaplara gönderiliyor...");
+  const res = await fetch("/api/social-apis/publish-latest", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ dryRun }),
+  });
+  const d = await res.json();
+  if (res.ok) {
+    toast(`✓ Sonuç: ${d.published_count || 0}/${d.active_channels_found || 0} aktif hesap (${dryRun ? "Simülasyon" : "Canlı"})`);
+    loadState();
+  } else {
+    toast(`Hata: ${d.error || "Paylaşılamadı"}`);
+  }
+}
+document.getElementById("btnPublishLatestDry")?.addEventListener("click", () => triggerPublishLatest(true));
+document.getElementById("btnPublishLatestReal")?.addEventListener("click", () => triggerPublishLatest(false));
+
 connectLiveOpsStream();
 
+// Sıfır sunucu yüküyle istemci tarafı 1 sn geri sayım
 setInterval(() => {
-  if (!document.hidden && state.activeTab === "habitat") {
+  if (countdownSec !== null && countdownSec > 0) {
+    countdownSec -= 1;
+    const el = document.getElementById("masterCountdown");
+    if (el) el.textContent = fmtCountdown(countdownSec);
+  }
+}, 1000);
+
+// Ultra-düşük kaynaklı arka plan yenileme (45 sn — sekme gizliyse çalışmaz!)
+setInterval(() => {
+  if (!document.hidden && (state.activeTab === "habitat" || state.activeTab === "monitor")) {
     loadHabitatStatus();
     loadAutopilotStatus();
   }
-}, 15000);
+}, 45000);

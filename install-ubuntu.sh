@@ -108,18 +108,20 @@ if [ -f "$ROOT_DIR/.env" ]; then
 fi
 chown -R "$RUN_USER":"$RUN_USER" "$ROOT_DIR" || true
 
-# 6. 3 Adet 7/24 systemd Servisi (Xvfb Sanal 9:16 Ekran + Soft-Flow Panel:3221 + 7/24 Otopilot)
-echo "[6/7] 7/24 systemd servisleri (Xvfb, Panel:3221, Otopilot) kuruluyor..."
+# 6. 3 Adet Ultra-Düşük Kaynaklı 7/24 systemd Servisi (Ana MC sunucusuna %0 lag!)
+echo "[6/7] Ultra-düşük kaynaklı 7/24 systemd servisleri (Xvfb, Panel:3221, Otopilot) kuruluyor..."
 if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
   cat >/etc/systemd/system/qlinemc-xvfb.service <<EOF
 [Unit]
-Description=QLineMC Xvfb 9:16 Virtual Display (:99)
+Description=QLineMC Xvfb 9:16 Virtual Display (:99 Low-RAM)
 After=network.target
 
 [Service]
 Type=simple
 User=$RUN_USER
-ExecStart=/usr/bin/Xvfb :99 -screen 0 540x960x24 -ac
+Nice=12
+MemoryMax=128M
+ExecStart=/usr/bin/Xvfb :99 -screen 0 480x854x24 -ac -noreset
 Restart=always
 RestartSec=3
 
@@ -129,18 +131,22 @@ EOF
 
   cat >/etc/systemd/system/qlinemc-panel.service <<EOF
 [Unit]
-Description=QLineMC Soft-Flow 15-Channel AI Studio Panel (Port 3221)
+Description=QLineMC Soft-Flow 15-Channel AI Studio Panel (Port 3221 Low-RAM)
 After=network.target qlinemc-xvfb.service
 
 [Service]
 Type=simple
 User=$RUN_USER
 WorkingDirectory=$ROOT_DIR
+Nice=10
+MemoryHigh=128M
+MemoryMax=256M
 EnvironmentFile=-$ROOT_DIR/.env
 Environment=HOST=0.0.0.0
 Environment=PORT=3221
 Environment=DISPLAY=:99
 Environment=PYTHON_BIN=$PY_BIN
+Environment=NODE_OPTIONS=--max-old-space-size=160
 Environment=LIBGL_ALWAYS_SOFTWARE=1
 Environment=GALLIUM_DRIVER=llvmpipe
 ExecStart=$(command -v node) $ROOT_DIR/dashboard/server.js
@@ -153,16 +159,21 @@ EOF
 
   cat >/etc/systemd/system/qlinemc-autopilot.service <<EOF
 [Unit]
-Description=QLineMC 7/24 Otopilot & Discord Bildirim Motoru
+Description=QLineMC 7/24 Düşük Kaynaklı Zamanlayıcı & Oto-Paylaşım Motoru
 After=network.target qlinemc-panel.service
 
 [Service]
 Type=simple
 User=$RUN_USER
 WorkingDirectory=$ROOT_DIR
+Nice=15
+IOSchedulingClass=idle
+CPUQuota=300%
 EnvironmentFile=-$ROOT_DIR/.env
 Environment=DISPLAY=:99
 Environment=PYTHON_BIN=$PY_BIN
+Environment=NODE_OPTIONS=--max-old-space-size=160
+Environment=OMP_NUM_THREADS=2
 Environment=LIBGL_ALWAYS_SOFTWARE=1
 Environment=GALLIUM_DRIVER=llvmpipe
 ExecStart=$(command -v node) $ROOT_DIR/vds-habitat/autopilot_daemon.js

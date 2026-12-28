@@ -357,6 +357,30 @@ def test_live_ops_and_ubuntu_mc_runtime():
     return f"Canlı SSE Monitör OK (log={len(st.get('logs') or [])}) + Ubuntu otomatik Fabric 1.21.4 runtime kurucu hazır"
 
 
+def test_low_resource_timer_and_social_apis():
+    opener = get_auth_opener()
+    with opener.open(f"{PANEL_BASE}/api/autopilot", timeout=6) as r:
+        ap = json.loads(r.read().decode("utf-8"))
+    if "timer" not in ap or ap["timer"].get("secondsUntil") is None:
+        raise AssertionError("/api/autopilot timer geri sayım verisi eksik")
+    with opener.open(f"{PANEL_BASE}/api/social-apis/config", timeout=8) as r2:
+        sc = json.loads(r2.read().decode("utf-8"))
+    if not sc.get("ok") or "instagram" not in sc or "tiktok" not in sc or "youtube" not in sc:
+        raise AssertionError("/api/social-apis/config eksik")
+    # Yetkisiz/sahte imzalı /public-media erişimi 403 dönmeli!
+    try:
+        urllib.request.urlopen(f"{PANEL_BASE}/public-media/9999999999.{'0'*64}/test.mp4", timeout=5)
+        raise AssertionError("Sahte imzalı /public-media engellenmedi!")
+    except urllib.error.HTTPError as e:
+        if e.code != 403:
+            raise AssertionError(f"Beklenen 403 yerine HTTP {e.code}")
+    sh_txt = (ROOT / "install-ubuntu.sh").read_text(encoding="utf-8")
+    for lim in ("MemoryMax=256M", "Nice=15", "CPUQuota=300%", "IOSchedulingClass=idle"):
+        if lim not in sh_txt:
+            raise AssertionError(f"install-ubuntu.sh içinde düşük kaynak limiti eksik: {lim}")
+    return f"Timer ({ap['timer']['nextSlotLabel']}), Panel RAM={ap.get('panelRssMB')}MB, API Kasa + 403 İmzalı Medya + systemd düşük kaynak OK"
+
+
 def main():
     check("1. Python Video/AI Paketleri", test_python_packages)
     check("2. QLineSoft v1.0 GLSL Shader Paketi", test_shader_package)
@@ -375,6 +399,7 @@ def main():
     check("15. CC0+MC SFX Paketi & Pro Viral Kurgu Motoru", test_sfx_pack_and_pro_editor)
     check("16. Sunucu Plugin Okuma & Anlama (PluginInspector)", test_plugin_inspector_live)
     check("17. Canlı İşlem Monitörü (SSE) & Ubuntu MC Runtime", test_live_ops_and_ubuntu_mc_runtime)
+    check("18. Düşük Kaynak Timer, API Kasa & Oto-Paylaşım", test_low_resource_timer_and_social_apis)
 
     passed = sum(1 for r in RESULTS if r["status"] == "PASS")
     failed = sum(1 for r in RESULTS if r["status"] == "FAIL")

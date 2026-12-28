@@ -10,6 +10,7 @@ qlinecam-plugin/build/
 *.log
 data/.session_secret
 data/camera_config.json
+data/social_apis.json
 data/credentials/
 test-server/server.properties
 vds-habitat/launcher/.launcher_secret
