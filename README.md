@@ -20,11 +20,11 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -AutoLaunch
 ### 3. Ubuntu 22.04 / 24.04 Server Tek-Satır Kurulum (GitHub'dan Doğrudan — Önerilen!)
 Ubuntu sunucunda tek satırla kur (ana Minecraft sunucuna dokunmaz, `--skip-test-server` modunda `/opt/qlinemc-social-hub` altına kurulur):
 ```bash
-curl -fsSL https://raw.githubusercontent.com/KULLANICI/qlinemc-social-hub/main/ubuntu-one-line.sh | sudo REPO_URL="https://github.com/KULLANICI/qlinemc-social-hub.git" PANEL_PASSWORD="ISTEDIGIN_SIFRE" GEMINI_API_KEY="API_KEYIN" bash
+curl -fsSL https://raw.githubusercontent.com/LAZBABA-tech/qlinemc-social-hub/main/ubuntu-one-line.sh | sudo PANEL_PASSWORD="ISTEDIGIN_SIFRE" GEMINI_API_KEY="API_KEYIN" bash
 ```
 Veya zaten klonladıysan:
 ```bash
-git clone <REPO_URL> /opt/qlinemc-social-hub && cd /opt/qlinemc-social-hub
+git clone https://github.com/LAZBABA-tech/qlinemc-social-hub.git /opt/qlinemc-social-hub && cd /opt/qlinemc-social-hub
 chmod +x install-ubuntu.sh && sudo PANEL_PASSWORD="ISTEDIGIN_SIFRE" GEMINI_API_KEY="API_KEYIN" ./install-ubuntu.sh --skip-test-server
 ```
 - **Sıfır siyah ekran:** `Xvfb :99` (9:16 sanal dikey monitör) + yerleşik **Mesa `llvmpipe`** (`LIBGL_ALWAYS_SOFTWARE=1`) + bağımsız **MC 1.21.4 (Fabric + Sodium + Iris)** + 16 CC0 SFX + `xdotool` + FFmpeg `x11grab` + 4 GB NVMe Swap otomatik kurulur.

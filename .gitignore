@@ -11,6 +11,7 @@ qlinecam-plugin/build/
 data/.session_secret
 data/camera_config.json
 data/credentials/
+test-server/server.properties
 vds-habitat/launcher/.launcher_secret
 vds-habitat/launcher/launcher_state.json
 vds-habitat/adaptive_profile.json

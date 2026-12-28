@@ -10,16 +10,9 @@
 # ==============================================================================
 set -euo pipefail
 
-REPO_URL="${REPO_URL:-}"
+REPO_URL="${REPO_URL:-https://github.com/LAZBABA-tech/qlinemc-social-hub.git}"
 INSTALL_DIR="${INSTALL_DIR:-/opt/qlinemc-social-hub}"
 BRANCH="${BRANCH:-main}"
-
-if [ -z "$REPO_URL" ]; then
-  echo "[HATA] REPO_URL belirtilmedi!"
-  echo "Örnek kullanım:"
-  echo '  curl -fsSL https://raw.githubusercontent.com/KULLANICI/qlinemc-social-hub/main/ubuntu-one-line.sh | sudo REPO_URL="https://github.com/KULLANICI/qlinemc-social-hub.git" PANEL_PASSWORD="Sifren" GEMINI_API_KEY="ApiKey" bash'
-  exit 1
-fi
 
 echo "=================================================================="
 echo "  QLineMC Living Core v2.1 — Ubuntu Server Tek-Satır Kurulum"
