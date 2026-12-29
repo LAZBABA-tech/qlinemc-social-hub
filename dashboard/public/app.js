@@ -1689,6 +1689,12 @@ async function loadSocialApis() {
     if (!res.ok) return;
     const d = await res.json();
     if (document.getElementById("apiPublicBase")) document.getElementById("apiPublicBase").value = d.publicBaseUrl || "";
+    if (document.getElementById("apiGeminiState")) {
+      document.getElementById("apiGeminiState").textContent = d.geminiConfigured ? `✓ Aktif (${d.geminiKeyMasked || "OK"})` : "Eksik";
+    }
+    if (document.getElementById("apiGeminiKey") && d.geminiKeyMasked) {
+      document.getElementById("apiGeminiKey").placeholder = `Kayıtlı: ${d.geminiKeyMasked}`;
+    }
     if (document.getElementById("apiYtEnabled")) document.getElementById("apiYtEnabled").checked = Boolean(d.youtube?.enabled);
     if (document.getElementById("apiYtPrivacy")) document.getElementById("apiYtPrivacy").value = d.youtube?.privacy || "public";
     if (document.getElementById("apiYtState")) document.getElementById("apiYtState").textContent = d.youtube?.configured ? "✓ Hazır" : "Token Bekliyor";
@@ -1749,6 +1755,7 @@ document.getElementById("btnMasterSave")?.addEventListener("click", async () => 
 
 document.getElementById("btnSaveSocialApis")?.addEventListener("click", async () => {
   const payload = {
+    geminiApiKey: document.getElementById("apiGeminiKey")?.value.trim() || "",
     publicBaseUrl: document.getElementById("apiPublicBase").value.trim(),
     youtube: {
       enabled: document.getElementById("apiYtEnabled").checked,
@@ -1772,6 +1779,7 @@ document.getElementById("btnSaveSocialApis")?.addEventListener("click", async ()
     body: JSON.stringify(payload),
   });
   if (res.ok) {
+    if (document.getElementById("apiGeminiKey")) document.getElementById("apiGeminiKey").value = "";
     document.getElementById("apiIgToken").value = "";
     document.getElementById("apiTtToken").value = "";
     document.getElementById("apiYtSecretJson").value = "";

@@ -770,6 +770,8 @@ const server = http.createServer(async (req, res) => {
         200,
         {
           ok: true,
+          geminiConfigured: Boolean(process.env.GEMINI_API_KEY && !process.env.GEMINI_API_KEY.startsWith("BURAYA_")),
+          geminiKeyMasked: maskSecret(process.env.GEMINI_API_KEY || ""),
           publicBaseUrl: cfg.publicBaseUrl || "",
           youtube: {
             enabled: Boolean(cfg.youtube.enabled),
@@ -826,6 +828,26 @@ const server = http.createServer(async (req, res) => {
           accessToken: cleanSecret(body.tiktok?.accessToken, cur.tiktok.accessToken),
         },
       };
+      // Opsiyonel GEMINI_API_KEY canlı güncelleme (.env + process.env, restart gerektirmez!)
+      if (body.geminiApiKey && String(body.geminiApiKey).trim() && !String(body.geminiApiKey).includes("••••")) {
+        const gKey = String(body.geminiApiKey).trim();
+        process.env.GEMINI_API_KEY = gKey;
+        const envPath = path.join(ROOT_DIR, ".env");
+        let lines = fs.existsSync(envPath) ? fs.readFileSync(envPath, "utf-8").split(/\r?\n/) : [];
+        let found = false;
+        lines = lines.map((ln) => {
+          if (ln.trim().startsWith("GEMINI_API_KEY=")) {
+            found = true;
+            return `GEMINI_API_KEY=${gKey}`;
+          }
+          return ln;
+        });
+        if (!found) lines.push(`GEMINI_API_KEY=${gKey}`);
+        fs.writeFileSync(envPath, lines.filter((l, i, a) => !(i === a.length - 1 && l === "")).join("\n") + "\n", { encoding: "utf-8", mode: 0o600 });
+        if (process.platform !== "win32") {
+          try { fs.chmodSync(envPath, 0o600); } catch {}
+        }
+      }
       // Opsiyonel YouTube client_secret.json yapıştırma desteği
       if (body.youtube?.clientSecretJson && String(body.youtube.clientSecretJson).trim().startsWith("{")) {
         const credDir = path.join(ROOT_DIR, "data", "credentials");

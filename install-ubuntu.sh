@@ -104,7 +104,23 @@ if [ -f "$ROOT_DIR/.env" ]; then
   fi
   if [ -n "${GEMINI_API_KEY:-}" ]; then
     sed -i "s|^GEMINI_API_KEY=.*|GEMINI_API_KEY=${GEMINI_API_KEY}|" "$ROOT_DIR/.env"
+  elif grep -q '^GEMINI_API_KEY=BURAYA_' "$ROOT_DIR/.env"; then
+    FOUND_KEY="$(grep -h '^GEMINI_API_KEY=' /etc/environment /root/.bashrc "$HOME/.bashrc" 2>/dev/null | tail -n1 | cut -d= -f2- | tr -d '\"' | tr -d \"'\")"
+    if [ -n "$FOUND_KEY" ]; then
+      sed -i "s|^GEMINI_API_KEY=.*|GEMINI_API_KEY=${FOUND_KEY}|" "$ROOT_DIR/.env"
+    fi
   fi
+  chmod 600 "$ROOT_DIR/.env" || true
+fi
+# Sunucunun dış IP'sini social_apis.json içine publicBaseUrl olarak otomatik yaz (yoksa)
+VDS_AUTO_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+if [ ! -f "$ROOT_DIR/data/social_apis.json" ] && [ -n "$VDS_AUTO_IP" ]; then
+  cat >"$ROOT_DIR/data/social_apis.json" <<EOF
+{
+  "publicBaseUrl": "http://${VDS_AUTO_IP}:3221"
+}
+EOF
+  chmod 600 "$ROOT_DIR/data/social_apis.json" || true
 fi
 chown -R "$RUN_USER":"$RUN_USER" "$ROOT_DIR" || true
 
