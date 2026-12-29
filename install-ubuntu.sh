@@ -105,7 +105,7 @@ if [ -f "$ROOT_DIR/.env" ]; then
   if [ -n "${GEMINI_API_KEY:-}" ]; then
     sed -i "s|^GEMINI_API_KEY=.*|GEMINI_API_KEY=${GEMINI_API_KEY}|" "$ROOT_DIR/.env"
   elif grep -q '^GEMINI_API_KEY=BURAYA_' "$ROOT_DIR/.env"; then
-    FOUND_KEY="$(grep -h '^GEMINI_API_KEY=' /etc/environment /root/.bashrc "$HOME/.bashrc" 2>/dev/null | tail -n1 | cut -d= -f2- | tr -d '\"' | tr -d \"'\")"
+    FOUND_KEY="$( { grep -h '^GEMINI_API_KEY=' /etc/environment /root/.bashrc "$HOME/.bashrc" 2>/dev/null || true; } | tail -n1 | cut -d= -f2- | tr -d "\"'" )"
     if [ -n "$FOUND_KEY" ]; then
       sed -i "s|^GEMINI_API_KEY=.*|GEMINI_API_KEY=${FOUND_KEY}|" "$ROOT_DIR/.env"
     fi
@@ -113,7 +113,7 @@ if [ -f "$ROOT_DIR/.env" ]; then
   chmod 600 "$ROOT_DIR/.env" || true
 fi
 # Sunucunun dış IP'sini social_apis.json içine publicBaseUrl olarak otomatik yaz (yoksa)
-VDS_AUTO_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+VDS_AUTO_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
 if [ ! -f "$ROOT_DIR/data/social_apis.json" ] && [ -n "$VDS_AUTO_IP" ]; then
   cat >"$ROOT_DIR/data/social_apis.json" <<EOF
 {
@@ -212,8 +212,8 @@ fi
 echo "[7/7] Sistem sağlık testleri (self_test.py) çalıştırılıyor..."
 "$PY_BIN" "$ROOT_DIR/self_test.py" || true
 
-VDS_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
-SAVED_PASS="$(grep '^PANEL_PASSWORD=' "$ROOT_DIR/.env" 2>/dev/null | cut -d= -f2-)"
+VDS_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
+SAVED_PASS="$( { grep '^PANEL_PASSWORD=' "$ROOT_DIR/.env" 2>/dev/null || true; } | cut -d= -f2-)"
 echo ""
 echo "=================================================================="
 echo "  UBUNTU VDS KURULUMU TAMAMLANDI!"
