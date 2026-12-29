@@ -754,15 +754,15 @@ const server = http.createServer(async (req, res) => {
           writeDb(db);
           finishLiveJob(true, `Video hazır: ${outName} (${resData.duration || "?"} sn, -16 LUFS)`, `/outputs/${encodeURIComponent(outName)}`);
           const vUrl = autopilotNotify.makeSignedVideoUrl(outName);
+          const vFields = vUrl ? [{ name: "🔗 Video URL", value: vUrl, inline: false }] : [];
           autopilotNotify.pushNotification(
             "success",
-            `🎬 Yeni Test Videosu Hazır: ${plan.title || "QLineMC TrapPvP"}`,
-            `Video üretildi ve -16 LUFS sesle kurgulandı (${resData.duration || "?"} sn).`,
-            [
-              { name: "🎥 Video İzle / İndir URL", value: `[Videoyu Aç (${outName})](${vUrl})\n${vUrl}`, inline: false },
-              { name: "🖥️ Panel", value: autopilotNotify.getPanelBaseUrl(), inline: true },
-            ],
-            vUrl
+            `🎬 Yeni Video Hazır: ${plan.title || "QLineMC TrapPvP"}`,
+            `Videon hazır (${resData.duration || "?"} sn).`,
+            vFields,
+            vUrl,
+            outPath,
+            true
           ).catch(() => {});
         } catch (err) {
           finishLiveJob(false, err.message);
@@ -914,10 +914,12 @@ const server = http.createServer(async (req, res) => {
           const { fields, videoUrl } = autopilotNotify.formatPublishFields(pubRes, latest.name);
           autopilotNotify.pushNotification(
             "success",
-            `🚀 Video Yayınlandı: ${vidRec.title || latest.name}`,
-            `Aktif hesaplara paylaşım tamamlandı (**${pubRes.published_count || 0}/${pubRes.active_channels_found || 0}** kanal).`,
+            `🚀 Video Yayınlandı: ${vidRec.title || "QLineMC"}`,
+            `Videon **${pubRes.published_count || 0}** platformda yayınlandı!`,
             fields,
-            videoUrl
+            videoUrl,
+            "",
+            true
           ).catch(() => {});
         }
         return sendJson(res, 200, pubRes, req);
@@ -1518,15 +1520,15 @@ const server = http.createServer(async (req, res) => {
         }
       }
       const stVidUrl = autopilotNotify.makeSignedVideoUrl(fileName);
+      const stFields = stVidUrl ? [{ name: "🔗 Video URL", value: stVidUrl, inline: false }] : [];
       autopilotNotify.pushNotification(
         "success",
-        `🎬 Stüdyo Videosu Hazır: ${body.title || fileName}`,
-        `9:16 MP4 render tamamlandı (${result?.duration || "?"} sn).`,
-        [
-          { name: "🎥 Video İzle / İndir URL", value: `[Videoyu Aç (${fileName})](${stVidUrl})\n${stVidUrl}`, inline: false },
-          { name: "🖥️ Panel", value: autopilotNotify.getPanelBaseUrl(), inline: true },
-        ],
-        stVidUrl
+        `🎬 Yeni Video Hazır: ${body.title || "QLineMC"}`,
+        `Videon hazır (${result?.duration || "?"} sn).`,
+        stFields,
+        stVidUrl,
+        outPath,
+        true
       ).catch(() => {});
 
       return sendJson(res, 200, {

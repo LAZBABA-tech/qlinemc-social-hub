@@ -119,28 +119,35 @@ function readSocialApisSafe() {
   }
 }
 
-function getPanelBaseUrl() {
+function isSafeDomainUrl(rawUrl) {
+  try {
+    const u = new URL(String(rawUrl || "").trim());
+    const h = (u.hostname || "").toLowerCase();
+    if (!h || h === "localhost" || h === "::1" || /^127\./.test(h)) return false;
+    // Ham IPv4 adreslerini (örn: 87.76.136.48) Discord'a ASLA sızdırma!
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h)) return false;
+    return h.includes(".");
+  } catch {
+    return false;
+  }
+}
+
+function stripIps(text) {
+  return String(text || "").replace(/https?:\/\/\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\S*/gi, "").replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g, "").trim();
+}
+
+function getSafeDomainBaseUrl() {
   const apis = readSocialApisSafe();
   const cfgBase = String(apis.publicBaseUrl || "").trim().replace(/\/+$/, "");
-  if (cfgBase) return cfgBase;
-  const port = process.env.PORT || 3221;
-  try {
-    const nets = os.networkInterfaces();
-    for (const list of Object.values(nets)) {
-      for (const info of list || []) {
-        if (info.family === "IPv4" && !info.internal && !info.address.startsWith("127.")) {
-          return `http://${info.address}:${port}`;
-        }
-      }
-    }
-  } catch {}
-  return `http://localhost:${port}`;
+  return isSafeDomainUrl(cfgBase) ? cfgBase : "";
 }
 
 function makeSignedVideoUrl(fileName, ttlSec = 72 * 3600) {
   const safeName = path.basename(String(fileName || ""));
   if (!safeName) return "";
-  const base = getPanelBaseUrl();
+  const base = getSafeDomainBaseUrl();
+  // Sadece gerçek domain varsa URL üret — ham sunucu IP'sini ASLA Discord'a yazma!
+  if (!base) return "";
   const secret = fs.existsSync(SESSION_SECRET_PATH)
     ? fs.readFileSync(SESSION_SECRET_PATH, "utf-8").trim()
     : "qlinemc_media_sig";
@@ -160,131 +167,159 @@ function readDiscordConfig() {
   };
 }
 
-function sendDiscordWebhook(webhookUrl, embed) {
-  return new Promise((resolve) => {
-    if (!webhookUrl || !webhookUrl.startsWith("https://")) {
-      return resolve({ sent: false, via: "webhook", reason: "Webhook URL ayarlı değil" });
+function buildDiscordMultipart(payloadObj, filePath) {
+  const boundary = `----QLineMCBoundary${crypto.randomBytes(8).toString("hex")}`;
+  const parts = [];
+  parts.push(
+    Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="payload_json"\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(payloadObj)}\r\n`,
+      "utf-8"
+    )
+  );
+  if (filePath && fs.existsSync(filePath)) {
+    const st = fs.statSync(filePath);
+    if (st.size > 0 && st.size <= 8 * 1024 * 1024) {
+      const fname = path.basename(filePath);
+      parts.push(
+        Buffer.from(
+          `--${boundary}\r\nContent-Disposition: form-data; name="files[0]"; filename="${fname}"\r\nContent-Type: video/mp4\r\n\r\n`,
+          "utf-8"
+        )
+      );
+      parts.push(fs.readFileSync(filePath));
+      parts.push(Buffer.from("\r\n", "utf-8"));
     }
-    const payload = JSON.stringify({ username: "QLineMC Otopilot", embeds: [embed] });
-    const url = new URL(webhookUrl);
+  }
+  parts.push(Buffer.from(`--${boundary}--\r\n`, "utf-8"));
+  return { boundary, body: Buffer.concat(parts) };
+}
+
+function sendDiscordHttp(hostname, reqPath, headers, payloadObj, attachFilePath = "", via = "webhook") {
+  return new Promise((resolve) => {
+    const useAttach = Boolean(attachFilePath && fs.existsSync(attachFilePath) && fs.statSync(attachFilePath).size <= 8 * 1024 * 1024);
+    let bodyBuf;
+    const finalHeaders = { ...headers };
+    if (useAttach) {
+      const mp = buildDiscordMultipart(payloadObj, attachFilePath);
+      bodyBuf = mp.body;
+      finalHeaders["Content-Type"] = `multipart/form-data; boundary=${mp.boundary}`;
+    } else {
+      bodyBuf = Buffer.from(JSON.stringify(payloadObj), "utf-8");
+      finalHeaders["Content-Type"] = "application/json";
+    }
+    finalHeaders["Content-Length"] = bodyBuf.length;
+
     const req = https.request(
-      {
-        hostname: url.hostname,
-        path: url.pathname + url.search,
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "User-Agent": "QLineMC-Studio/2.3",
-          "Content-Length": Buffer.byteLength(payload),
-        },
-        timeout: 8000,
-      },
+      { hostname, path: reqPath, method: "POST", headers: finalHeaders, timeout: 30000 },
       (res) => {
         let body = "";
         res.on("data", (c) => (body += c.toString("utf-8")));
         res.on("end", () => {
           resolve({
             sent: res.statusCode >= 200 && res.statusCode < 300,
-            via: "webhook",
+            via,
+            attachedVideo: useAttach,
             status: res.statusCode,
             reason: res.statusCode >= 300 ? body.slice(0, 200) : undefined,
           });
         });
       }
     );
-    req.on("error", (e) => resolve({ sent: false, via: "webhook", reason: e.message }));
-    req.write(payload);
+    req.on("error", (e) => resolve({ sent: false, via, reason: e.message }));
+    req.write(bodyBuf);
     req.end();
   });
 }
 
-function sendDiscordBotMessage(botToken, channelId, embed) {
-  return new Promise((resolve) => {
-    const cleanToken = String(botToken || "").replace(/^Bot\s+/i, "").trim();
-    const cleanChan = String(channelId || "").replace(/\D/g, "");
-    if (!cleanToken || !cleanChan) {
-      return resolve({ sent: false, via: "bot", reason: "Bot Token veya Kanal ID eksik" });
-    }
-    const payload = JSON.stringify({ embeds: [embed] });
-    const req = https.request(
-      {
-        hostname: "discord.com",
-        path: `/api/v10/channels/${cleanChan}/messages`,
-        method: "POST",
-        headers: {
-          "Authorization": `Bot ${cleanToken}`,
-          "Content-Type": "application/json",
-          "User-Agent": "DiscordBot (https://play.qlinemc.net, 2.3)",
-          "Content-Length": Buffer.byteLength(payload),
-        },
-        timeout: 8000,
-      },
-      (res) => {
-        let body = "";
-        res.on("data", (c) => (body += c.toString("utf-8")));
-        res.on("end", () => {
-          resolve({
-            sent: res.statusCode >= 200 && res.statusCode < 300,
-            via: "bot",
-            status: res.statusCode,
-            reason: res.statusCode >= 300 ? body.slice(0, 200) : undefined,
-          });
-        });
-      }
-    );
-    req.on("error", (e) => resolve({ sent: false, via: "bot", reason: e.message }));
-    req.write(payload);
-    req.end();
-  });
+function sendDiscordWebhook(webhookUrl, embed, attachFilePath = "") {
+  if (!webhookUrl || !webhookUrl.startsWith("https://")) {
+    return Promise.resolve({ sent: false, via: "webhook", reason: "Webhook URL ayarlı değil" });
+  }
+  const url = new URL(webhookUrl);
+  return sendDiscordHttp(
+    url.hostname,
+    url.pathname + url.search,
+    { "User-Agent": "QLineMC-Studio/2.3" },
+    { embeds: [embed] },
+    attachFilePath,
+    "webhook"
+  );
 }
 
-async function sendDiscordAlert(title, description, fields = [], color = 0x10d98a, url = "") {
+function sendDiscordBotMessage(botToken, channelId, embed, attachFilePath = "") {
+  const cleanToken = String(botToken || "").replace(/^Bot\s+/i, "").trim();
+  const cleanChan = String(channelId || "").replace(/\D/g, "");
+  if (!cleanToken || !cleanChan) {
+    return Promise.resolve({ sent: false, via: "bot", reason: "Bot Token veya Kanal ID eksik" });
+  }
+  return sendDiscordHttp(
+    "discord.com",
+    `/api/v10/channels/${cleanChan}/messages`,
+    {
+      "Authorization": `Bot ${cleanToken}`,
+      "User-Agent": "DiscordBot (https://play.qlinemc.net, 2.3)",
+    },
+    { embeds: [embed] },
+    attachFilePath,
+    "bot"
+  );
+}
+
+async function sendDiscordAlert(title, description, fields = [], color = 0x10d98a, url = "", attachFilePath = "") {
   const cfg = readDiscordConfig();
-  const embed = {
-    title: String(title || "QLineMC Bildirim").slice(0, 250),
-    description: String(description || "").slice(0, 3800),
-    color,
-    fields: (fields || []).slice(0, 12).map((f) => ({
-      name: String(f.name || "-").slice(0, 250),
-      value: String(f.value || "-").slice(0, 1000),
+  const cleanFields = (fields || [])
+    .slice(0, 8)
+    .map((f) => ({
+      name: stripIps(f.name || "-").slice(0, 250),
+      value: stripIps(f.value || "-").slice(0, 1000),
       inline: Boolean(f.inline),
-    })),
-    footer: { text: "QLineMC Living Core • play.qlinemc.net" },
+    }))
+    .filter((f) => f.value);
+
+  const embed = {
+    title: stripIps(title || "QLineMC").slice(0, 250),
+    description: stripIps(description || "").slice(0, 3800),
+    color,
+    footer: { text: "QLineMC" },
     timestamp: new Date().toISOString(),
   };
-  if (url && /^https?:\/\//i.test(url)) embed.url = url;
+  if (cleanFields.length) embed.fields = cleanFields;
+  if (url && isSafeDomainUrl(url)) embed.url = url;
 
   // Önce aktif Discord botu ayarlıysa direkt kullanıcının kendi botundan gönder!
   if (cfg.botToken && cfg.channelId) {
-    const botRes = await sendDiscordBotMessage(cfg.botToken, cfg.channelId, embed);
+    const botRes = await sendDiscordBotMessage(cfg.botToken, cfg.channelId, embed, attachFilePath);
     if (botRes.sent || !cfg.webhookUrl) return botRes;
   }
   if (cfg.webhookUrl) {
-    return sendDiscordWebhook(cfg.webhookUrl, embed);
+    return sendDiscordWebhook(cfg.webhookUrl, embed, attachFilePath);
   }
   return { sent: false, via: "none", reason: "Discord Bot Token veya Webhook URL ayarlı değil" };
 }
 
 function formatPublishFields(pubRes, videoFileName) {
   const fields = [];
-  const videoUrl = videoFileName ? makeSignedVideoUrl(videoFileName) : "";
-  if (videoUrl) {
-    fields.push({ name: "🎥 Video İzle / İndir URL", value: `[Videoyu Aç (${path.basename(videoFileName)})](${videoUrl})\n${videoUrl}`, inline: false });
-  }
   const results = Array.isArray(pubRes?.results) ? pubRes.results : [];
-  if (results.length) {
-    const lines = results.slice(0, 10).map((r) => {
-      const icon = r.ok ? "✅" : r.skipped ? "⏭️" : "❌";
-      const link = r.post_url || r.channel_url || "";
-      const label = `${r.platform || ""} ${r.handle || ""}`.trim();
-      if (r.ok && link) return `${icon} **${label}** → [Yayını Aç](${link})`;
-      if (r.ok) return `${icon} **${label}** (Yayınlandı)`;
-      return `${icon} **${label}** — ${r.reason || r.error || "Atlandı"}`;
-    });
-    fields.push({ name: "🚀 Platform Paylaşım Durumu", value: lines.join("\n").slice(0, 1000), inline: false });
+  const publishedLinks = [];
+  for (const r of results) {
+    if (!r.ok) continue;
+    const link = r.post_url || r.channel_url || "";
+    const label = `${r.platform || ""} ${r.handle || ""}`.trim();
+    if (link && isSafeDomainUrl(link)) {
+      publishedLinks.push(`• **${label}:** ${link}`);
+    } else {
+      publishedLinks.push(`• **${label}:** Yayınlandı`);
+    }
   }
-  fields.push({ name: "🖥️ Yönetim Paneli", value: getPanelBaseUrl(), inline: true });
-  return { fields, videoUrl };
+  if (publishedLinks.length) {
+    fields.push({ name: "🔗 Video URL", value: publishedLinks.join("\n").slice(0, 1000), inline: false });
+  }
+  const domainVideoUrl = videoFileName ? makeSignedVideoUrl(videoFileName) : "";
+  if (domainVideoUrl) {
+    fields.push({ name: "🎥 Video", value: domainVideoUrl, inline: false });
+  }
+  const firstPostUrl = results.find((r) => r.ok && isSafeDomainUrl(r.post_url))?.post_url || domainVideoUrl;
+  return { fields, videoUrl: firstPostUrl };
 }
 
 function runCmdLowPriority(bin, args) {
@@ -320,13 +355,14 @@ function parseLastJson(str) {
   }
 }
 
-async function pushNotification(level, title, message, fields = [], url = "") {
+async function pushNotification(level, title, message, fields = [], url = "", attachFilePath = "", sendToDiscord = true) {
   const st = readState();
   const entry = { id: `notif-${Date.now()}`, time: new Date().toISOString(), level, title, message };
   st.notifications = [entry, ...(st.notifications || [])].slice(0, 40);
   writeState(st);
+  if (!sendToDiscord) return { entry, discord: { sent: false, skipped: true } };
   const color = level === "error" ? 0xf43f5e : level === "success" ? 0x10d98a : 0xfacc15;
-  const dc = await sendDiscordAlert(title, message, fields, color, url);
+  const dc = await sendDiscordAlert(title, message, fields, color, url, attachFilePath);
   return { entry, discord: dc };
 }
 
@@ -336,11 +372,8 @@ async function executeCycle(triggerSource = "schedule") {
   const scenario = rot[st.nextIndex % rot.length];
   const mode = st.productionMode || "auto_smart";
 
-  await pushNotification(
-    "info",
-    `🎬 Otopilot Döngüsü Başladı (${scenario})`,
-    `Mod: ${mode} • Tetikleyici: ${triggerSource} • Düşük kaynak (nice/2-thread) ile temiz -16 LUFS video hazırlanıyor.`
-  );
+  // Başlangıç bilgisini sadece panele yaz (Discord'a gereksiz mesaj/IP atma!)
+  await pushNotification("info", `🎬 Otopilot Başladı (${scenario})`, `Video hazırlanıyor...`, [], "", "", false);
 
   try {
     // 1. Düşük kaynak ortam dengeleme + eski çöp temizliği
@@ -414,22 +447,6 @@ async function executeCycle(triggerSource = "schedule") {
       }
     }
 
-    // 2.5 Video hazır olunca anında Discord'a video URL'si ile bildir!
-    const readyVideoUrl = videoPath ? makeSignedVideoUrl(path.basename(videoPath)) : "";
-    if (readyVideoUrl) {
-      await pushNotification(
-        "info",
-        `🎬 Yeni Video Hazır: ${title}`,
-        `Video üretildi ve kurgulandı (${duration} sn • 9:16 • -16 LUFS). Şimdi aktif sosyal medya hesaplarına paylaşılıyor...`,
-        [
-          { name: "🎥 Video URL", value: `[Videoyu İzle / İndir](${readyVideoUrl})\n${readyVideoUrl}`, inline: false },
-          { name: "Senaryo", value: scenario, inline: true },
-          { name: "Süre", value: `${duration} sn`, inline: true },
-        ],
-        readyVideoUrl
-      );
-    }
-
     // 3. Aktif hesaplara resmi API ile otomatik paylaşım!
     let pubRes = { published_count: 0, active_channels_found: 0, results: [] };
     if (st.autoPublish && videoPath && fs.existsSync(videoPath)) {
@@ -460,21 +477,14 @@ async function executeCycle(triggerSource = "schedule") {
     const { fields: pubFields, videoUrl } = formatPublishFields(pubRes, path.basename(videoPath || ""));
     const headline = pubRes.published_count > 0
       ? `🚀 Video Yayınlandı: ${title}`
-      : `✅ Video Hazır (Paylaşım Bekliyor): ${title}`;
-    const notif = await pushNotification(
-      "success",
-      headline,
-      `Dosya: **${path.basename(videoPath)}** (${duration} sn, -16 LUFS)\nAktif Hesap Paylaşımı: **${pubRes.published_count || 0}/${pubRes.active_channels_found || 0}** kanal`,
-      [
-        { name: "Senaryo", value: scenario, inline: true },
-        { name: "Paylaşılan", value: `${pubRes.published_count || 0} kanal`, inline: true },
-        ...pubFields,
-      ],
-      videoUrl
-    );
+      : `🎬 Yeni Video Hazır: ${title}`;
+    const desc = pubRes.published_count > 0
+      ? `Videon **${pubRes.published_count}** platformda yayınlandı!`
+      : `Yeni videon hazır (${duration} sn).`;
+    const notif = await pushNotification("success", headline, desc, pubFields, videoUrl, videoPath, true);
     return { ok: true, scenario, videoPath, videoUrl, title, duration, publish: pubRes, notif };
   } catch (err) {
-    await pushNotification("error", `⚠️ Otopilot Döngü Uyarısı (${scenario})`, String(err.message).slice(0, 500));
+    await pushNotification("error", `⚠️ Video Üretim Hatası`, String(err.message).slice(0, 300), [], "", "", false);
     return { ok: false, scenario, error: err.message };
   }
 }
@@ -527,16 +537,14 @@ async function main() {
     return;
   }
   if (args.includes("--notify-test")) {
-    const base = getPanelBaseUrl();
     const res = await pushNotification(
       "success",
-      "🔔 QLineMC Discord Bildirim Testi Başarılı!",
-      "Yeni video üretildiğinde **Video URL**'si ve sosyal medyada yayınlandığında **canlı paylaşım linkleri** otomatik buraya düşecek!",
-      [
-        { name: "🖥️ Panel Adresi", value: base, inline: true },
-        { name: "🎬 Bildirim Akışı", value: "Video Hazır + Video Yayınlandı + Video URL", inline: true },
-      ],
-      base
+      "🔔 QLineMC Bildirim Bağlandı",
+      "Video üretildiğinde ve yayınlandığında video bilgisi ve yayın linkleri buraya düşecek.",
+      [],
+      "",
+      "",
+      true
     );
     console.log(JSON.stringify({ ok: true, ...res }, null, 2));
     return;
@@ -553,7 +561,6 @@ module.exports = {
   pushNotification,
   sendDiscordAlert,
   makeSignedVideoUrl,
-  getPanelBaseUrl,
   formatPublishFields,
 };
 
