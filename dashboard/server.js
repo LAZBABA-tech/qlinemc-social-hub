@@ -29,6 +29,7 @@ const ROOT_DIR = path.resolve(__dirname, "..");
     if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
       val = val.slice(1, -1);
     }
+    if (key === "GEMINI_API_KEY" && val.startsWith("BURAYA_")) continue;
     if (key && process.env[key] === undefined) {
       process.env[key] = val;
     }

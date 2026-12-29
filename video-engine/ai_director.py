@@ -101,15 +101,88 @@ def make_analysis_proxy(raw_mp4: Path, proxy_mp4: Path) -> Path:
     return proxy_mp4
 
 
+def _build_offline_edl(total_dur: float, game_mode: str, user_hint: str = "") -> dict:
+    """GEMINI_API_KEY eksik/geçersizse sıfır hata ile 4 kesitli dinamik Pro EDL üretir."""
+    d = max(4.0, float(total_dur or 12.0))
+    cuts = [
+        {
+            "start_sec": 0.0,
+            "end_sec": round(min(d, d * 0.28), 2),
+            "zoom": 1.12,
+            "motion": "punch_in",
+            "sfx_cue": "whoosh",
+            "transition": "zoomin",
+            "impact_flash": False,
+            "narration_tr": "Full Netherite oyuncu köprüye girdiği an gizli tuzağı hiç fark etmedi!",
+        },
+        {
+            "start_sec": round(d * 0.25, 2),
+            "end_sec": round(min(d, d * 0.55), 2),
+            "zoom": 1.18,
+            "motion": "shake_impact",
+            "sfx_cue": "trap_boom",
+            "transition": "fadefast",
+            "impact_flash": True,
+            "narration_tr": "Tek bir hamleyle piston tuzağı açıldı ve rakip aşağıya çakıldı!",
+        },
+        {
+            "start_sec": round(d * 0.52, 2),
+            "end_sec": round(min(d, d * 0.78), 2),
+            "zoom": 1.14,
+            "motion": "slow_mo_drop",
+            "sfx_cue": "pvp_hit",
+            "transition": "wipeleft",
+            "impact_flash": False,
+            "narration_tr": "Bütün elmas ve Netherite ganimet saniyeler içinde sandığa aktı!",
+        },
+        {
+            "start_sec": round(d * 0.75, 2),
+            "end_sec": round(d, 2),
+            "zoom": 1.10,
+            "motion": "wide_reveal",
+            "sfx_cue": "loot_chime",
+            "transition": "smoothleft",
+            "impact_flash": False,
+            "narration_tr": f"Sen bu tuzaktan kaçabilir miydin? QLineMC {game_mode} arenasında hemen dene!",
+        },
+    ]
+    return {
+        "visual_summary": user_hint or f"QLineMC {game_mode} otomatik pro kurgu planı",
+        "title": f"QLineMC {game_mode} Gizli Tuzak!",
+        "hook": "Gizli piston tuzağı rakibi şok etti!",
+        "hook_header": "GİZLİ PİSTON TUZAĞI!",
+        "badge_sub": f"QLINEMC {game_mode.upper()}",
+        "canlandirma": False,
+        "cuts": cuts,
+        "caption_tiktok": f"QLineMC {game_mode} arenasında efsane tuzak! Sen olsan kaçabilir miydin? IP: play.qlinemc.net #minecraft #trappvp #qlinemc #fyp",
+        "caption_instagram": sanitize_instagram_caption(f"QLineMC {game_mode} arenasında efsane tuzak! Sen olsan kaçabilir miydin? Sunucu: QLineMC #minecraft #trappvp #qlinemc #fyp"),
+        "hashtags": ["#minecraft", "#trappvp", "#minecraftpvp", "#qlinemc", "#fyp"],
+    }
+
+
 def analyze_gameplay_with_gemini(raw_mp4: Path, game_mode: str, user_hint: str = "") -> dict:
     """Gemini Video Vision ile ham Minecraft kaydını izleyip profesyonel kurgu planı (EDL) çıkarır."""
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key:
-        raise RuntimeError("GEMINI_API_KEY ayarlı değil.")
-
     total_dur = probe_duration(raw_mp4)
-    from google.genai import types as genai_types
-    client = genai.Client(api_key=api_key, http_options=genai_types.HttpOptions(timeout=45_000))
+    api_key = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    if not api_key or api_key.startswith("BURAYA_"):
+        print("[Director] GEMINI_API_KEY ayarlı değil -> Otomatik 4-kesitli Pro EDL kullanılıyor...", flush=True)
+        return _build_offline_edl(total_dur, game_mode, user_hint)
+
+    try:
+        from google.genai import types as genai_types
+        client = genai.Client(api_key=api_key, http_options=genai_types.HttpOptions(timeout=45_000))
+    except Exception as exc:
+        print(f"[Director] Gemini istemcisi başlatılamadı ({str(exc)[:100]}) -> Otomatik Pro EDL kullanılıyor...", flush=True)
+        return _build_offline_edl(total_dur, game_mode, user_hint)
+
+    try:
+        return _analyze_gameplay_gemini_inner(client, raw_mp4, total_dur, game_mode, user_hint)
+    except Exception as exc:
+        print(f"[Director] Gemini video analizi atlandı ({str(exc)[:120]}) -> Otomatik Pro EDL kullanılıyor...", flush=True)
+        return _build_offline_edl(total_dur, game_mode, user_hint)
+
+
+def _analyze_gameplay_gemini_inner(client, raw_mp4: Path, total_dur: float, game_mode: str, user_hint: str = "") -> dict:
 
     with tempfile.TemporaryDirectory(prefix="qlinemc_eye_") as tmp:
         proxy = Path(tmp) / "proxy.mp4"

@@ -51,9 +51,15 @@ GEMINI_VOICES = {
 
 def load_font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
     candidates = [
+        # Windows
         r"C:\Windows\Fonts\ariblk.ttf" if bold else r"C:\Windows\Fonts\segoeuib.ttf",
         r"C:\Windows\Fonts\impact.ttf",
         r"C:\Windows\Fonts\arialbd.ttf",
+        # Ubuntu / Debian Linux
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/ubuntu/Ubuntu-B.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
     ]
     for p in candidates:
         if Path(p).exists():
@@ -61,54 +67,92 @@ def load_font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
     return ImageFont.load_default()
 
 
-def synthesize_gemini_tts(text: str, out_wav: Path, voice_preset: str = "enerjik_erkek") -> dict:
-    """Google Gemini 3.8 Flash TTS ile duygulu, stüdyo kalitesi Türkçe ses üretir."""
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key:
-        raise RuntimeError("GEMINI_API_KEY ayarlı değil.")
+def _synthesize_edge_tts_fallback(text: str, out_wav: Path, voice_preset: str = "enerjik_erkek") -> dict:
+    """API anahtarı yokken veya kota/400 hatasında ücretsiz, temiz Türkçe Neural Edge-TTS yedeği."""
+    import asyncio
+    import edge_tts
 
-    voice_name, style_prompt = GEMINI_VOICES.get(voice_preset, GEMINI_VOICES["enerjik_erkek"])
-    client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta", "timeout": 180_000})
+    edge_voice = "tr-TR-EmelNeural" if voice_preset == "samimi_kadin" else "tr-TR-AhmetNeural"
+    tmp_mp3 = out_wav.with_suffix(".edge.mp3")
 
-    interaction = client.interactions.create(
-        model="gemini-3.8-flash-tts",
-        input=[
-            {
-                "type": "user_input",
-                "content": [
-                    {
-                        "type": "text",
-                        "text": text,
-                        "annotations": [
-                            {
-                                "type": "speech_metadata",
-                                "style": style_prompt,
-                            }
-                        ],
-                    }
-                ],
-            }
-        ],
-        response_format={"type": "audio"},
-        generation_config={
-            "speech_config": [
-                {"voice": voice_name},
-            ]
-        },
+    async def _gen():
+        comm = edge_tts.Communicate(text=text, voice=edge_voice, rate="+8%")
+        await comm.save(str(tmp_mp3))
+
+    asyncio.run(_gen())
+    subprocess.run(
+        ["ffmpeg", "-y", "-i", str(tmp_mp3), "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", str(out_wav)],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
-
-    if not interaction.output_audio or not interaction.output_audio.data:
-        raise RuntimeError("Gemini 3.8 Flash TTS ses çıktısı döndürmedi.")
-
-    out_wav.write_bytes(base64.b64decode(interaction.output_audio.data))
+    try:
+        tmp_mp3.unlink(missing_ok=True)
+    except Exception:
+        pass
     duration = probe_duration(out_wav)
     return {
-        "engine": "gemini-3.8-flash-tts",
-        "voice": voice_name,
+        "engine": "edge-tts-neural-fallback",
+        "voice": edge_voice,
         "preset": voice_preset,
         "duration": round(duration, 2),
         "audio_path": str(out_wav),
     }
+
+
+def synthesize_gemini_tts(text: str, out_wav: Path, voice_preset: str = "enerjik_erkek") -> dict:
+    """Google Gemini 3.8 Flash TTS ile duygulu Türkçe ses üretir; anahtar eksik/geçersizse otomatik Edge-TTS'e geçer."""
+    api_key = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    if not api_key or api_key.startswith("BURAYA_"):
+        print("[TTS] GEMINI_API_KEY geçerli değil -> Ücretsiz Türkçe Neural Edge-TTS (tr-TR-AhmetNeural) kullanılıyor...", flush=True)
+        return _synthesize_edge_tts_fallback(text, out_wav, voice_preset)
+
+    try:
+        voice_name, style_prompt = GEMINI_VOICES.get(voice_preset, GEMINI_VOICES["enerjik_erkek"])
+        client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta", "timeout": 120_000})
+
+        interaction = client.interactions.create(
+            model="gemini-3.8-flash-tts",
+            input=[
+                {
+                    "type": "user_input",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": text,
+                            "annotations": [
+                                {
+                                    "type": "speech_metadata",
+                                    "style": style_prompt,
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ],
+            response_format={"type": "audio"},
+            generation_config={
+                "speech_config": [
+                    {"voice": voice_name},
+                ]
+            },
+        )
+
+        if not interaction.output_audio or not interaction.output_audio.data:
+            raise RuntimeError("Gemini 3.8 Flash TTS ses çıktısı döndürmedi.")
+
+        out_wav.write_bytes(base64.b64decode(interaction.output_audio.data))
+        duration = probe_duration(out_wav)
+        return {
+            "engine": "gemini-3.8-flash-tts",
+            "voice": voice_name,
+            "preset": voice_preset,
+            "duration": round(duration, 2),
+            "audio_path": str(out_wav),
+        }
+    except Exception as exc:
+        print(f"[TTS] Gemini TTS atlandı ({str(exc)[:140]}) -> Otomatik Türkçe Neural Edge-TTS yedeğine geçiliyor...", flush=True)
+        return _synthesize_edge_tts_fallback(text, out_wav, voice_preset)
 
 
 def align_words_with_wav_energy(wav_path: Path, text: str, duration: float) -> list[dict]:
