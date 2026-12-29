@@ -71,7 +71,7 @@ FORMAT_SPECS = {
 }
 
 
-def fallback_script(topic: str, fmt: str, game_mode: str) -> dict:
+def fallback_script(topic: str, fmt: str, game_mode: str, platform: str = "TikTok") -> dict:
     spec = FORMAT_SPECS.get(fmt, FORMAT_SPECS["skit"])
     templates = {
         "skit": {
@@ -151,14 +151,23 @@ def fallback_script(topic: str, fmt: str, game_mode: str) -> dict:
         },
     }
     base = templates.get(fmt, templates["skit"])
-    caption = (
-        f"{base['title']}\n\n"
-        f"{base['cta_question']}\n\n"
-        f"🎮 IP: play.qlinemc.net\n"
-        f"🌐 Site: qlinemc.net\n"
-        f"⚔️ Modlar: Skyblock • BoxPvP • TrapPvP • Practice • GensPvP • Parkour\n\n"
-        f"{' '.join(spec['hashtags'])}"
-    )
+    if (platform or "").lower() == "instagram":
+        caption = (
+            f"{base['title']}\n\n"
+            f"{base['cta_question']}\n\n"
+            f"🎮 Sunucu: QLineMC ({game_mode})\n"
+            f"⚔️ Modlar: TrapPvP • BoxPvP • Practice • GensPvP • Parkour\n\n"
+            f"{' '.join(spec['hashtags'])}"
+        )
+    else:
+        caption = (
+            f"{base['title']}\n\n"
+            f"{base['cta_question']}\n\n"
+            f"🎮 IP: play.qlinemc.net\n"
+            f"🌐 Site: qlinemc.net\n"
+            f"⚔️ Modlar: TrapPvP • BoxPvP • Practice • GensPvP • Parkour\n\n"
+            f"{' '.join(spec['hashtags'])}"
+        )
     return {
         "format": fmt,
         "format_name": spec["name"],
@@ -178,15 +187,15 @@ def fallback_script(topic: str, fmt: str, game_mode: str) -> dict:
 
 
 def generate_with_gemini(topic: str, fmt: str, game_mode: str, platform: str) -> dict:
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key:
-        return fallback_script(topic, fmt, game_mode)
+    api_key = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    if not api_key or api_key.startswith("BURAYA_"):
+        return fallback_script(topic, fmt, game_mode, platform)
 
     spec = FORMAT_SPECS.get(fmt, FORMAT_SPECS["skit"])
     prompt = f"""
-Sen QLineMC (Türk Minecraft sunucusu, IP: play.qlinemc.net, Site: qlinemc.net, Modlar: Skyblock, BoxPvP, TrapPvP, Practice, GensPvP, Parkour, Özel Ekonomi, Görevler ve Zindanlar) için viral kısa video senaryoları yazan üst düzey bir sosyal medya uzmanısın.
+Sen QLineMC (Türk Minecraft sunucusu, IP: play.qlinemc.net, Modlar: TrapPvP, BoxPvP, Practice, GensPvP, Parkour, Özel Ekonomi, Görevler ve Zindanlar) için viral kısa video senaryoları yazan üst düzey bir sosyal medya uzmanısın.
 
-Rakip analizinden (@craftavia) öğrendiğimiz kurallar:
+Viral kısa video kuralları:
 - İlk 2 saniyede çok güçlü kanca (hook) olmalı (merak, spesifik sayı veya doğrudan oyuncu hedefleme).
 - Cümleler kısa, akıcı, seslendirmeye (TTS) uygun doğal Türkçe olmalı.
 - Süre hedefi: {spec['duration']} (yaklaşık 40-85 kelime).
@@ -256,11 +265,11 @@ SADECE geçerli bir JSON objesi döndür (markdown kod bloğu olmadan):
             except Exception as exc:
                 last_err = str(exc)
                 continue
-        res = fallback_script(topic, fmt, game_mode)
+        res = fallback_script(topic, fmt, game_mode, platform)
         res["warning"] = f"Gemini fallback kullanıldı: {last_err}"
         return res
     except Exception as exc:
-        res = fallback_script(topic, fmt, game_mode)
+        res = fallback_script(topic, fmt, game_mode, platform)
         res["warning"] = f"SDK fallback kullanıldı: {exc}"
         return res
 
@@ -269,14 +278,14 @@ def main():
     parser = argparse.ArgumentParser(description="QLineMC AI Senaryo Üretici")
     parser.add_argument("--topic", default="", help="Video konusu")
     parser.add_argument("--format", default="skit", choices=list(FORMAT_SPECS.keys()))
-    parser.add_argument("--mode", default="Skyblock", help="Oyun modu")
+    parser.add_argument("--mode", default="TrapPvP", help="Oyun modu")
     parser.add_argument("--platform", default="TikTok", help="Hedef platform")
     parser.add_argument("--offline", action="store_true", help="API çağırmadan şablon üret")
     parser.add_argument("--out", default="", help="JSON çıktı dosya yolu")
     args = parser.parse_args()
 
     result = (
-        fallback_script(args.topic, args.format, args.mode)
+        fallback_script(args.topic, args.format, args.mode, args.platform)
         if args.offline
         else generate_with_gemini(args.topic, args.format, args.mode, args.platform)
     )
