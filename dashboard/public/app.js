@@ -1656,68 +1656,126 @@ document.getElementById("btnImportMap")?.addEventListener("click", async () => {
   }
 });
 
+let discoveredMcServers = [];
+
+function renderSelectedServerMaps() {
+  const sel = document.getElementById("mcServerSelect");
+  const mapsBox = document.getElementById("autoDiscoveredMapsBox");
+  const infoEl = document.getElementById("mcSelectedServerInfo");
+  const hideDims = document.getElementById("mcFilterHideDims")?.checked !== false;
+  const q = (document.getElementById("mcServerSearch")?.value || "").trim().toLowerCase();
+  if (!mapsBox) return;
+
+  const pickedId = sel?.value || "";
+  const srv = discoveredMcServers.find((s) => s.id === pickedId) || discoveredMcServers[0];
+  if (!srv) {
+    if (infoEl) infoEl.textContent = "";
+    mapsBox.innerHTML = `<div class="muted" style="font-size:12px">Filtreye uyan sunucu bulunamadı.</div>`;
+    return;
+  }
+
+  if (infoEl) {
+    const tags = (srv.pluginTags || []).length ? ` • Pluginler: ${srv.pluginTags.join(", ")}` : "";
+    infoEl.innerHTML = `<strong>${srv.running ? "🟢 ÇALIŞIYOR" : "⚪ KAPALI"}</strong> • Dizin: <code>${escapeHtml(srv.serverDir)}</code>${srv.port ? ` • Port: <b>${escapeHtml(srv.port)}</b>` : ""}${escapeHtml(tags)}`;
+  }
+
+  const worlds = (srv.worlds || []).filter((w) => {
+    if (hideDims && w.isNetherOrEnd) return false;
+    if (q && !w.name.toLowerCase().includes(q) && !srv.name.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  if (!worlds.length) {
+    mapsBox.innerHTML = `<div class="muted" style="font-size:12px">Bu sunucuda filtreye uyan harita yok ("Nether/End Gizle" tikini kaldırmayı veya başka sunucu seçmeyi dene).</div>`;
+    return;
+  }
+
+  mapsBox.innerHTML = worlds
+    .map(
+      (w) => `<div class="hook-item" style="padding:8px 10px">
+        <div style="min-width:0">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <strong>🗺️ ${escapeHtml(w.name)}</strong>
+            <span class="badge ${w.isNetherOrEnd ? "badge-muted" : "badge-emerald"}">${escapeHtml(w.dimension || "Ana Dünya")}</span>
+            <span class="badge badge-gold">${w.sizeMB || 0} MB • ${w.regionCount} region</span>
+          </div>
+          <div class="muted" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(w.path)}</div>
+        </div>
+        <button class="btn btn-primary btn-sm" style="white-space:nowrap" data-pick-world="${escapeHtml(w.path)}" data-pick-zone="${escapeHtml(srv.name + "_" + w.name)}">📥 Seç & Aktar</button>
+      </div>`
+    )
+    .join("");
+
+  mapsBox.querySelectorAll("[data-pick-world]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const src = btn.dataset.pickWorld;
+      const zn = (btn.dataset.pickZone || "qlinemc_real_map").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 40);
+      if (document.getElementById("impMapSource")) document.getElementById("impMapSource").value = src;
+      if (document.getElementById("impMapZone")) document.getElementById("impMapZone").value = zn;
+      document.getElementById("btnImportMap")?.click();
+    });
+  });
+}
+
+function renderServerDropdown() {
+  const sel = document.getElementById("mcServerSelect");
+  const runningOnly = Boolean(document.getElementById("mcFilterRunningOnly")?.checked);
+  const q = (document.getElementById("mcServerSearch")?.value || "").trim().toLowerCase();
+  if (!sel) return;
+
+  const prevVal = sel.value;
+  const filtered = discoveredMcServers.filter((s) => {
+    if (runningOnly && !s.running) return false;
+    if (!q) return true;
+    const hay = `${s.name} ${s.serverDir} ${s.port} ${(s.pluginTags || []).join(" ")} ${(s.worlds || []).map((w) => w.name).join(" ")}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (!filtered.length) {
+    sel.innerHTML = `<option value="">Eşleşen sunucu yok (${discoveredMcServers.length} toplam)</option>`;
+    renderSelectedServerMaps();
+    return;
+  }
+
+  sel.innerHTML = filtered
+    .map((s) => {
+      const mainWorlds = (s.worlds || []).filter((w) => !w.isNetherOrEnd).length;
+      const portStr = s.port ? `:${s.port}` : "";
+      const tagStr = s.pluginTags?.length ? ` • ${s.pluginTags.slice(0, 2).join(", ")}` : "";
+      return `<option value="${escapeHtml(s.id)}">${s.running ? "🟢" : "⚪"} ${escapeHtml(s.name)} ${portStr} (${mainWorlds} ana harita • ${s.pluginJarCount} plugin${tagStr})</option>`;
+    })
+    .join("");
+
+  if (prevVal && filtered.some((s) => s.id === prevVal)) sel.value = prevVal;
+  renderSelectedServerMaps();
+}
+
 async function loadAutoDiscoverMc(silent = false) {
   const mapsBox = document.getElementById("autoDiscoveredMapsBox");
   const plugsBox = document.getElementById("autoDiscoveredPluginsBox");
   if (!mapsBox && !plugsBox) return;
-  if (!silent && mapsBox) mapsBox.innerHTML = `<div class="muted" style="font-size:12px">🔍 Sunucudaki Minecraft haritaları ve pluginleri taranıyor...</div>`;
+  if (!silent && mapsBox) mapsBox.innerHTML = `<div class="muted" style="font-size:12px">🔍 Sunucudaki Minecraft sunucuları (MCSManager / çalışan süreçler) taranıyor...</div>`;
   try {
     const res = await fetch("/api/auto-discover/mc-servers");
     if (!res.ok) return;
     const d = await res.json();
-    const servers = d.servers || [];
-    if (!servers.length) {
+    discoveredMcServers = d.servers || [];
+    if (!discoveredMcServers.length) {
+      if (document.getElementById("mcServerSelect")) document.getElementById("mcServerSelect").innerHTML = `<option value="">Sunucu bulunamadı</option>`;
       if (mapsBox) mapsBox.innerHTML = `<div class="muted" style="font-size:12px">Otomatik taramada aktif MC sunucusu bulunamadı (farklı diskteyse aşağıdan yol girebilirsin).</div>`;
       if (plugsBox) plugsBox.innerHTML = "";
       return;
     }
 
-    if (mapsBox) {
-      const worldItems = [];
-      for (const s of servers) {
-        for (const w of s.worlds || []) {
-          worldItems.push({ server: s, world: w });
-        }
-      }
-      mapsBox.innerHTML = worldItems.length
-        ? worldItems
-            .slice(0, 8)
-            .map(
-              (item) => `<div class="hook-item" style="padding:8px 10px">
-                <div style="min-width:0">
-                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                    <strong>🗺️ ${escapeHtml(item.world.name)}</strong>
-                    <span class="badge ${item.server.running ? "badge-emerald" : "badge-muted"}">${item.server.running ? "🟢 ÇALIŞAN SUNUCU" : escapeHtml(item.server.name)}</span>
-                    ${item.server.port ? `<span class="badge badge-gold">:${escapeHtml(item.server.port)}</span>` : ""}
-                    <span class="muted" style="font-size:11px">${item.world.regionCount} region</span>
-                  </div>
-                  <div class="muted" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(item.world.path)}</div>
-                </div>
-                <button class="btn btn-primary btn-sm" style="white-space:nowrap" data-pick-world="${escapeHtml(item.world.path)}" data-pick-zone="${escapeHtml(item.world.name)}">📥 Seç & Aktar</button>
-              </div>`
-            )
-            .join("")
-        : `<div class="muted" style="font-size:12px">Sunucu bulundu ama içinde henüz <code>level.dat</code> olan dünya klasörü görülmedi.</div>`;
-
-      mapsBox.querySelectorAll("[data-pick-world]").forEach((btn) => {
-        btn.addEventListener("click", async () => {
-          const src = btn.dataset.pickWorld;
-          const zn = (btn.dataset.pickZone || "qlinemc_real_map").replace(/[^a-zA-Z0-9_-]/g, "_");
-          if (document.getElementById("impMapSource")) document.getElementById("impMapSource").value = src;
-          if (document.getElementById("impMapZone")) document.getElementById("impMapZone").value = zn;
-          document.getElementById("btnImportMap")?.click();
-        });
-      });
-    }
+    renderServerDropdown();
 
     if (plugsBox) {
-      const withPlugins = servers.filter((s) => s.pluginsDir && s.pluginJarCount > 0);
+      const withPlugins = discoveredMcServers.filter((s) => s.pluginsDir && s.pluginJarCount > 0);
       plugsBox.innerHTML = withPlugins.length
         ? withPlugins
-            .slice(0, 6)
             .map(
               (s) => `<button class="btn ${s.running ? "btn-gold" : "btn-ghost"} btn-sm" data-pick-plugins="${escapeHtml(s.pluginsDir)}" title="${escapeHtml(s.pluginsDir)}">
-                ${s.running ? "🟢" : "🧩"} ${escapeHtml(s.name)} (${s.pluginJarCount} JAR)
+                ${s.running ? "🟢" : "🧩"} ${escapeHtml(s.name)} ${s.port ? ":" + escapeHtml(s.port) : ""} (${s.pluginJarCount} JAR)
               </button>`
             )
             .join("")
@@ -1730,11 +1788,22 @@ async function loadAutoDiscoverMc(silent = false) {
         });
       });
     }
-    if (!silent) toast(`✓ ${servers.length} Minecraft sunucusu otomatik bulundu!`);
+    if (!silent) toast(`✓ ${discoveredMcServers.length} Minecraft sunucusu bulundu! Yukarıdan sunucunu seç.`);
   } catch {}
 }
 
 document.getElementById("btnAutoDiscoverMaps")?.addEventListener("click", () => loadAutoDiscoverMc(false));
+document.getElementById("mcServerSelect")?.addEventListener("change", renderSelectedServerMaps);
+document.getElementById("mcServerSearch")?.addEventListener("input", renderServerDropdown);
+document.getElementById("mcFilterHideDims")?.addEventListener("change", renderSelectedServerMaps);
+document.getElementById("mcFilterRunningOnly")?.addEventListener("change", renderServerDropdown);
+document.getElementById("btnScanSelectedServerPlugins")?.addEventListener("click", () => {
+  const pickedId = document.getElementById("mcServerSelect")?.value;
+  const srv = discoveredMcServers.find((s) => s.id === pickedId) || discoveredMcServers[0];
+  if (!srv || !srv.pluginsDir) return toast("Seçili sunucuda plugins/ klasörü bulunamadı.");
+  if (document.getElementById("pluginDirInput")) document.getElementById("pluginDirInput").value = srv.pluginsDir;
+  document.getElementById("btnScanPlugins")?.click();
+});
 
 document.getElementById("btnMonTestVideo")?.addEventListener("click", async () => {
   const res = await fetch("/api/live/test-video", {
@@ -1775,6 +1844,18 @@ async function loadSocialApis() {
     }
     if (document.getElementById("apiGeminiKey") && d.geminiKeyMasked) {
       document.getElementById("apiGeminiKey").placeholder = `Kayıtlı: ${d.geminiKeyMasked}`;
+    }
+    if (document.getElementById("apiDcChannelId")) document.getElementById("apiDcChannelId").value = d.discord?.channelId || "";
+    if (document.getElementById("apiDcWebhook")) document.getElementById("apiDcWebhook").value = d.discord?.webhookUrl || "";
+    if (document.getElementById("apiDcBotToken") && d.discord?.botTokenMasked) {
+      document.getElementById("apiDcBotToken").placeholder = `Kayıtlı Bot Token: ${d.discord.botTokenMasked}`;
+    }
+    if (document.getElementById("apiDiscordState")) {
+      document.getElementById("apiDiscordState").textContent = d.discord?.botConfigured
+        ? "✓ Aktif Bot Bağlı"
+        : d.discord?.webhookConfigured
+          ? "✓ Webhook Bağlı"
+          : "Ayarlanmadı";
     }
     if (document.getElementById("apiYtEnabled")) document.getElementById("apiYtEnabled").checked = Boolean(d.youtube?.enabled);
     if (document.getElementById("apiYtPrivacy")) document.getElementById("apiYtPrivacy").value = d.youtube?.privacy || "public";
@@ -1838,6 +1919,11 @@ document.getElementById("btnSaveSocialApis")?.addEventListener("click", async ()
   const payload = {
     geminiApiKey: document.getElementById("apiGeminiKey")?.value.trim() || "",
     publicBaseUrl: document.getElementById("apiPublicBase").value.trim(),
+    discord: {
+      botToken: document.getElementById("apiDcBotToken")?.value.trim() || "",
+      channelId: document.getElementById("apiDcChannelId")?.value.trim() || "",
+      webhookUrl: document.getElementById("apiDcWebhook")?.value.trim() || "",
+    },
     youtube: {
       enabled: document.getElementById("apiYtEnabled").checked,
       privacy: document.getElementById("apiYtPrivacy").value,
@@ -1861,14 +1947,28 @@ document.getElementById("btnSaveSocialApis")?.addEventListener("click", async ()
   });
   if (res.ok) {
     if (document.getElementById("apiGeminiKey")) document.getElementById("apiGeminiKey").value = "";
+    if (document.getElementById("apiDcBotToken")) document.getElementById("apiDcBotToken").value = "";
     document.getElementById("apiIgToken").value = "";
     document.getElementById("apiTtToken").value = "";
     document.getElementById("apiYtSecretJson").value = "";
-    toast("✓ Platform API ayarları güvenli kasaya kaydedildi!");
+    toast("✓ Platform API & Discord ayarları güvenli kasaya kaydedildi!");
     loadSocialApis();
+    loadAutopilotStatus();
   } else {
     toast("API kaydetme hatası");
   }
+});
+
+document.getElementById("btnTestDiscordFromApi")?.addEventListener("click", async () => {
+  toast("🔔 Discord test bildirimi gönderiliyor...");
+  const res = await fetch("/api/autopilot/test-notify", { method: "POST" });
+  const d = await res.json();
+  if (res.ok && d.discord?.sent) {
+    toast(`✓ Discord'a gönderildi! (${d.discord.via === "bot" ? "Aktif Botun üzerinden" : "Webhook üzerinden"})`);
+  } else {
+    toast(`Discord uyarısı: ${d.discord?.reason || d.error || "Önce Bot Token+Kanal ID veya Webhook kaydedin"}`);
+  }
+  loadAutopilotStatus();
 });
 
 async function triggerPublishLatest(dryRun) {

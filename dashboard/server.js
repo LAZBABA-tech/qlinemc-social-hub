@@ -117,6 +117,7 @@ const CAMERA_DIR = path.join(ROOT_DIR, "camera-eye");
 const HABITAT_DIR = path.join(ROOT_DIR, "vds-habitat");
 const LAUNCHER_DIR = path.join(HABITAT_DIR, "launcher");
 const CAM_CFG_PATH = path.join(ROOT_DIR, "data", "camera_config.json");
+const autopilotNotify = require(path.join(HABITAT_DIR, "autopilot_daemon.js"));
 
 fs.mkdirSync(OUTPUTS_DIR, { recursive: true });
 fs.mkdirSync(GAMEPLAY_DIR, { recursive: true });
@@ -315,6 +316,7 @@ const SOCIAL_APIS_PATH = path.join(ROOT_DIR, "data", "social_apis.json");
 function readSocialApis() {
   const def = {
     publicBaseUrl: "",
+    discord: { botToken: "", channelId: "", webhookUrl: "" },
     youtube: { enabled: false, clientSecretPath: "data/credentials/youtube_client_secret.json", tokenPath: "data/credentials/youtube_token.json", privacy: "public" },
     instagram: { enabled: false, accessToken: "", igUserId: "" },
     tiktok: { enabled: false, accessToken: "", privacyLevel: "PUBLIC_TO_EVERYONE", postMode: "direct" },
@@ -326,6 +328,7 @@ function readSocialApis() {
     return {
       ...def,
       ...d,
+      discord: { ...def.discord, ...(d.discord || {}) },
       youtube: { ...def.youtube, ...(d.youtube || {}) },
       instagram: { ...def.instagram, ...(d.instagram || {}) },
       tiktok: { ...def.tiktok, ...(d.tiktok || {}) },
@@ -749,6 +752,17 @@ const server = http.createServer(async (req, res) => {
           });
           writeDb(db);
           finishLiveJob(true, `Video hazır: ${outName} (${resData.duration || "?"} sn, -16 LUFS)`, `/outputs/${encodeURIComponent(outName)}`);
+          const vUrl = autopilotNotify.makeSignedVideoUrl(outName);
+          autopilotNotify.pushNotification(
+            "success",
+            `🎬 Yeni Test Videosu Hazır: ${plan.title || "QLineMC TrapPvP"}`,
+            `Video üretildi ve -16 LUFS sesle kurgulandı (${resData.duration || "?"} sn).`,
+            [
+              { name: "🎥 Video İzle / İndir URL", value: `[Videoyu Aç (${outName})](${vUrl})\n${vUrl}`, inline: false },
+              { name: "🖥️ Panel", value: autopilotNotify.getPanelBaseUrl(), inline: true },
+            ],
+            vUrl
+          ).catch(() => {});
         } catch (err) {
           finishLiveJob(false, err.message);
         }
@@ -773,6 +787,13 @@ const server = http.createServer(async (req, res) => {
           geminiConfigured: Boolean(process.env.GEMINI_API_KEY && !process.env.GEMINI_API_KEY.startsWith("BURAYA_")),
           geminiKeyMasked: maskSecret(process.env.GEMINI_API_KEY || ""),
           publicBaseUrl: cfg.publicBaseUrl || "",
+          discord: {
+            channelId: cfg.discord?.channelId || "",
+            botTokenMasked: maskSecret(cfg.discord?.botToken || ""),
+            webhookUrl: cfg.discord?.webhookUrl || "",
+            botConfigured: Boolean(cfg.discord?.botToken && cfg.discord?.channelId),
+            webhookConfigured: Boolean(cfg.discord?.webhookUrl),
+          },
           youtube: {
             enabled: Boolean(cfg.youtube.enabled),
             privacy: cfg.youtube.privacy || "public",
@@ -809,6 +830,12 @@ const server = http.createServer(async (req, res) => {
       const next = {
         ...cur,
         publicBaseUrl: String(body.publicBaseUrl ?? cur.publicBaseUrl ?? "").trim().replace(/\/+$/, ""),
+        discord: {
+          ...cur.discord,
+          botToken: cleanSecret(body.discord?.botToken, cur.discord?.botToken),
+          channelId: String(body.discord?.channelId ?? cur.discord?.channelId ?? "").replace(/\D/g, ""),
+          webhookUrl: String(body.discord?.webhookUrl ?? cur.discord?.webhookUrl ?? "").trim(),
+        },
         youtube: {
           ...cur.youtube,
           enabled: body.youtube?.enabled !== undefined ? Boolean(body.youtube.enabled) : cur.youtube.enabled,
@@ -882,6 +909,16 @@ const server = http.createServer(async (req, res) => {
         if (dryRun) args.push("--dry-run");
         const pubRes = await runPython("social_publisher.py", args, ENGINE_DIR);
         finishLiveJob(true, `Paylaşım tamamlandı: ${pubRes.published_count || 0}/${pubRes.active_channels_found || 0} aktif kanal`);
+        if (!dryRun) {
+          const { fields, videoUrl } = autopilotNotify.formatPublishFields(pubRes, latest.name);
+          autopilotNotify.pushNotification(
+            "success",
+            `🚀 Video Yayınlandı: ${vidRec.title || latest.name}`,
+            `Aktif hesaplara paylaşım tamamlandı (**${pubRes.published_count || 0}/${pubRes.active_channels_found || 0}** kanal).`,
+            fields,
+            videoUrl
+          ).catch(() => {});
+        }
         return sendJson(res, 200, pubRes, req);
       } catch (err) {
         finishLiveJob(false, err.message);
@@ -889,13 +926,37 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    // === OTOMATİK SUNUCU, HARİTA & PLUGİN KEŞFİ (Ubuntu / MCSManager / Pterodactyl / Yerel) ===
+    // === OTOMATİK SUNUCU, HARİTA & PLUGİN KEŞFİ (MCSManager İsimleri + Çoklu Sunucu) ===
     if (pathname === "/api/auto-discover/mc-servers" && req.method === "GET") {
       const skipNames = new Set([
         "node_modules", ".git", ".venv", "mc-runtime", "assets", "cache", "libraries",
         "versions", "logs", "crash-reports", "bundler", "proc", "sys", "dev", "run",
         "usr", "lib", "lib64", "bin", "sbin", "boot", "snap", "tmp",
       ]);
+
+      // MCSManager gerçek sunucu isimlerini (nickname) InstanceConfig JSON'larından oku!
+      const mcsmNamesByCwd = new Map();
+      const mcsmNamesByUuid = new Map();
+      if (process.platform === "linux") {
+        for (const cfgDir of ["/opt/mcsmanager/daemon/data/InstanceConfig", "/opt/mcsmanager/data/InstanceConfig"]) {
+          if (!fs.existsSync(cfgDir)) continue;
+          try {
+            for (const f of fs.readdirSync(cfgDir)) {
+              if (!f.endsWith(".json")) continue;
+              try {
+                const j = JSON.parse(fs.readFileSync(path.join(cfgDir, f), "utf-8"));
+                const nick = String(j.nickname || j.name || "").trim();
+                const uuid = f.replace(/\.json$/i, "");
+                if (nick) {
+                  mcsmNamesByUuid.set(uuid, nick);
+                  if (j.cwd) mcsmNamesByCwd.set(path.resolve(String(j.cwd)), nick);
+                }
+              } catch {}
+            }
+          } catch {}
+        }
+      }
+
       const runningCwds = new Set();
       if (process.platform === "linux" && fs.existsSync("/proc")) {
         try {
@@ -907,14 +968,14 @@ const server = http.createServer(async (req, res) => {
               if (!/(paper|purpur|spigot|bukkit|fabric|forge|velocity|bungee|waterfall|minecraft|server\.jar|nogui)/i.test(cmd)) continue;
               const cwd = fs.readlinkSync(`/proc/${pid}/cwd`);
               if (cwd && !cwd.startsWith(path.join(ROOT_DIR, "vds-habitat"))) {
-                runningCwds.add(cwd);
+                runningCwds.add(path.resolve(cwd));
               }
             } catch {}
           }
         } catch {}
       }
 
-      const candidateDirs = new Set([...runningCwds]);
+      const candidateDirs = new Set([...runningCwds, ...mcsmNamesByCwd.keys()]);
       const roots =
         process.platform === "linux"
           ? [
@@ -932,7 +993,7 @@ const server = http.createServer(async (req, res) => {
           : [path.join(ROOT_DIR, "test-server"), "C:\\mc", "C:\\Minecraft"];
 
       let inspected = 0;
-      const MAX_INSPECT = 650;
+      const MAX_INSPECT = 800;
       const queue = [];
       for (const r of roots) {
         if (fs.existsSync(r)) queue.push({ dir: r, depth: 0 });
@@ -972,7 +1033,8 @@ const server = http.createServer(async (req, res) => {
       }
 
       const servers = [];
-      for (const sDir of candidateDirs) {
+      for (const sDirRaw of candidateDirs) {
+        const sDir = path.resolve(sDirRaw);
         if (!fs.existsSync(sDir)) continue;
         let port = "";
         let motd = "";
@@ -993,9 +1055,15 @@ const server = http.createServer(async (req, res) => {
 
         const pluginsDir = path.join(sDir, "plugins");
         let pluginJarCount = 0;
+        let pluginTags = [];
         if (fs.existsSync(pluginsDir)) {
           try {
-            pluginJarCount = fs.readdirSync(pluginsDir).filter((f) => f.toLowerCase().endsWith(".jar")).length;
+            const jars = fs.readdirSync(pluginsDir).filter((f) => f.toLowerCase().endsWith(".jar"));
+            pluginJarCount = jars.length;
+            pluginTags = jars
+              .map((j) => j.replace(/\.jar$/i, "").replace(/[-_ ]v?\d[\d._a-zA-Z+-]*$/, "").trim())
+              .filter(Boolean)
+              .slice(0, 5);
           } catch {}
         }
 
@@ -1006,37 +1074,57 @@ const server = http.createServer(async (req, res) => {
             const wPath = path.join(sDir, ent.name);
             if (fs.existsSync(path.join(wPath, "level.dat"))) {
               let regionCount = 0;
+              let sizeBytes = 0;
               const regDir = path.join(wPath, "region");
               if (fs.existsSync(regDir)) {
                 try {
-                  regionCount = fs.readdirSync(regDir).filter((f) => f.endsWith(".mca")).length;
+                  const mcas = fs.readdirSync(regDir).filter((f) => f.endsWith(".mca"));
+                  regionCount = mcas.length;
+                  for (const m of mcas.slice(0, 200)) {
+                    try { sizeBytes += fs.statSync(path.join(regDir, m)).size; } catch {}
+                  }
                 } catch {}
               }
-              worlds.push({ name: ent.name, path: wPath, regionCount });
+              const low = ent.name.toLowerCase();
+              const isNetherOrEnd = low.endsWith("_nether") || low.endsWith("_the_end") || low === "dim-1" || low === "dim1";
+              const dimension = low.endsWith("_nether") ? "Nether" : low.endsWith("_the_end") ? "End" : "Ana Dünya";
+              worlds.push({
+                name: ent.name,
+                path: wPath,
+                regionCount,
+                sizeMB: Number((sizeBytes / (1024 * 1024)).toFixed(1)),
+                dimension,
+                isNetherOrEnd,
+              });
             }
           }
+          worlds.sort((a, b) => Number(a.isNetherOrEnd) - Number(b.isNetherOrEnd) || b.sizeMB - a.sizeMB || b.regionCount - a.regionCount);
         } catch {}
 
         if (!worlds.length && !pluginJarCount && !fs.existsSync(propsPath)) continue;
-        const isStudio = path.resolve(sDir) === path.resolve(path.join(ROOT_DIR, "test-server"));
+        const isStudio = sDir === path.resolve(path.join(ROOT_DIR, "test-server"));
         const baseName = path.basename(sDir);
+        const mcsmNick = mcsmNamesByCwd.get(sDir) || mcsmNamesByUuid.get(baseName) || "";
         const label = isStudio
           ? "QLineMC Yerel Stüdyo"
-          : (motd || (baseName.length > 20 ? `Sunucu (${levelName || baseName.slice(0, 8)})` : baseName));
+          : (mcsmNick || motd || (baseName.length > 20 ? `Sunucu (${levelName || baseName.slice(0, 8)})` : baseName));
 
         servers.push({
+          id: Buffer.from(sDir).toString("base64").slice(0, 20),
           name: label,
+          mcsmNickname: mcsmNick,
           serverDir: sDir,
           running: runningCwds.has(sDir),
           isStudio,
           port,
           pluginsDir: fs.existsSync(pluginsDir) ? pluginsDir : "",
           pluginJarCount,
+          pluginTags,
           worlds,
         });
       }
 
-      servers.sort((a, b) => Number(b.running) - Number(a.running) || Number(a.isStudio) - Number(b.isStudio) || b.pluginJarCount - a.pluginJarCount);
+      servers.sort((a, b) => Number(b.running) - Number(a.running) || Number(a.isStudio) - Number(b.isStudio) || b.worlds.length - a.worlds.length || b.pluginJarCount - a.pluginJarCount);
       return sendJson(res, 200, { ok: true, count: servers.length, servers }, req);
     }
 
@@ -1428,6 +1516,17 @@ const server = http.createServer(async (req, res) => {
           writeDb(db);
         }
       }
+      const stVidUrl = autopilotNotify.makeSignedVideoUrl(fileName);
+      autopilotNotify.pushNotification(
+        "success",
+        `🎬 Stüdyo Videosu Hazır: ${body.title || fileName}`,
+        `9:16 MP4 render tamamlandı (${result?.duration || "?"} sn).`,
+        [
+          { name: "🎥 Video İzle / İndir URL", value: `[Videoyu Aç (${fileName})](${stVidUrl})\n${stVidUrl}`, inline: false },
+          { name: "🖥️ Panel", value: autopilotNotify.getPanelBaseUrl(), inline: true },
+        ],
+        stVidUrl
+      ).catch(() => {});
 
       return sendJson(res, 200, {
         ...result,
@@ -1514,6 +1613,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === "/api/autopilot" && req.method === "GET") {
       const ap = path.join(ROOT_DIR, "data", "autopilot.json");
       const raw = fs.existsSync(ap) ? JSON.parse(fs.readFileSync(ap, "utf-8")) : { enabled: false, notifications: [] };
+      const apis = readSocialApis();
       const hours = raw.scheduleHours || [12, 17, 21];
       return sendJson(
         res,
@@ -1523,6 +1623,10 @@ const server = http.createServer(async (req, res) => {
           lowResourceMode: true,
           productionMode: "auto_smart",
           ...raw,
+          discordWebhookUrl: apis.discord?.webhookUrl || raw.discordWebhookUrl || "",
+          discordChannelId: apis.discord?.channelId || "",
+          discordBotTokenMasked: maskSecret(apis.discord?.botToken || ""),
+          discordBotConfigured: Boolean(apis.discord?.botToken && apis.discord?.channelId),
           timer: computeNextTimerSlot(hours),
           panelRssMB: Math.round(process.memoryUsage().rss / (1024 * 1024)),
         },
@@ -1546,8 +1650,22 @@ const server = http.createServer(async (req, res) => {
         lowResourceMode: body.lowResourceMode !== undefined ? Boolean(body.lowResourceMode) : true,
         productionMode: validModes.has(body.productionMode) ? body.productionMode : (cur.productionMode || "auto_smart"),
         scheduleHours: hours.length ? hours : [12, 17, 21],
-        discordWebhookUrl: String(body.discordWebhookUrl ?? cur.discordWebhookUrl ?? "").trim(),
       };
+      // Gizli Discord Bot Token + Kanal ID + Webhook'u güvenli (gitignored, chmod 600) social_apis.json kasasına kaydet!
+      if (body.discordWebhookUrl !== undefined || body.discordBotToken !== undefined || body.discordChannelId !== undefined) {
+        const curApi = readSocialApis();
+        const incomingBot = String(body.discordBotToken ?? "").trim();
+        curApi.discord = {
+          ...(curApi.discord || {}),
+          botToken: incomingBot && !incomingBot.includes("••••") ? incomingBot : (curApi.discord?.botToken || ""),
+          channelId: body.discordChannelId !== undefined ? String(body.discordChannelId).replace(/\D/g, "") : (curApi.discord?.channelId || ""),
+          webhookUrl: body.discordWebhookUrl !== undefined ? String(body.discordWebhookUrl).trim() : (curApi.discord?.webhookUrl || ""),
+        };
+        writeJsonAtomic(SOCIAL_APIS_PATH, curApi);
+        if (process.platform !== "win32") {
+          try { fs.chmodSync(SOCIAL_APIS_PATH, 0o600); } catch {}
+        }
+      }
       writeJsonAtomic(ap, next);
       pushOpLog(
         next.enabled

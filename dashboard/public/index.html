@@ -195,16 +195,36 @@
         </div>
 
         <div class="two-col">
-          <!-- HARİTA ALGILAMA DURUMU + GERÇEK SUNUCU HARİTASI İÇE AKTAR -->
+          <!-- HARİTA ALGILAMA DURUMU + ÇOKLU SUNUCU HARİTA SEÇİCİ -->
           <div class="card">
             <div class="card-head">
               <div>
-                <h3>3. Harita Algılama & Otomatik Sunucu Haritası Bul</h3>
-                <p class="muted">Ubuntu'da yol aramana gerek yok — sistem sunucudaki çalışan Minecraft haritalarını otomatik bulur, tek tıkla içeri alır.</p>
+                <h3>3. Harita Algılama & Çoklu Sunucu Harita Seçici</h3>
+                <p class="muted">Birden fazla MC sunucun varsa önce yukarıdan <strong>sunucuyu seç</strong> — sadece o sunucunun haritaları temizce listelenir.</p>
               </div>
-              <button class="btn btn-gold btn-sm" id="btnAutoDiscoverMaps" style="white-space:nowrap">🔍 Haritaları Otomatik Bul</button>
+              <button class="btn btn-gold btn-sm" id="btnAutoDiscoverMaps" style="white-space:nowrap">🔍 Sunucuları Tara</button>
             </div>
             <div id="monMapSummary" class="status-bar" style="margin-top:0;margin-bottom:10px">Harita profili yükleniyor...</div>
+            <div class="form-grid" style="margin-bottom:10px">
+              <div class="field col-2">
+                <label>1. Sunucunu Seç (MCSManager / Çalışan Sunucular)</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <select id="mcServerSelect" class="select" style="flex:1;min-width:200px">
+                    <option value="">Sunucular taranıyor...</option>
+                  </select>
+                  <button class="btn btn-ghost btn-sm" id="btnScanSelectedServerPlugins" style="white-space:nowrap">🧩 Bu Sunucunun Pluginlerini Oku</button>
+                </div>
+              </div>
+              <div class="field">
+                <label>Sunucu / Harita Ara</label>
+                <input id="mcServerSearch" class="input" placeholder="Örn: trappvp, lobi, arena..." />
+              </div>
+              <div class="field" style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;padding-bottom:6px">
+                <label class="checkbox-label"><input type="checkbox" id="mcFilterHideDims" checked /> <span style="font-size:12px">Nether/End Gizle</span></label>
+                <label class="checkbox-label"><input type="checkbox" id="mcFilterRunningOnly" /> <span style="font-size:12px">Sadece Çalışanlar (🟢)</span></label>
+              </div>
+            </div>
+            <div id="mcSelectedServerInfo" class="muted" style="font-size:12px;margin-bottom:8px"></div>
             <div id="autoDiscoveredMapsBox" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px"></div>
             <details style="margin-bottom:10px">
               <summary class="muted" style="cursor:pointer;font-size:12px">Manuel klasör / .zip yolu girmek istersen aç</summary>
@@ -266,6 +286,27 @@
               <input id="apiPublicBase" class="input" placeholder="http://87.76.136.48:3221 veya https://panel.qlinemc.net" />
             </div>
           </div>
+          <div class="api-plat-box" style="margin-bottom:12px;border-color:rgba(88,101,242,0.35)">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <strong>🤖 Discord Bildirimleri (Kendi Aktif Botun veya Webhook — Video URL + Yayın Bildirimi)</strong>
+              <span class="badge badge-emerald" id="apiDiscordState">Ayarlanmadı</span>
+            </div>
+            <p class="muted" style="margin:0;font-size:12px">Kendi aktif Discord botunun <strong>Bot Token</strong> + <strong>Kanal ID</strong>'sini gir (veya alttan Webhook URL yapıştır). Video üretilince <strong>Video URL'si</strong>, yayınlanınca <strong>canlı paylaşım linkleri</strong> otomatik o kanala düşer.</p>
+            <div class="form-grid" style="margin-top:4px">
+              <div class="field">
+                <label>Aktif Discord Bot Token (Önerilen)</label>
+                <input id="apiDcBotToken" class="input" type="password" placeholder="Bot Token (Mevcut botun bizzat mesaj atar)" />
+              </div>
+              <div class="field">
+                <label>Discord Kanal ID (Sağ tık → Kanal ID'sini Kopyala)</label>
+                <input id="apiDcChannelId" class="input" placeholder="Örn: 1234567890123456789" />
+              </div>
+              <div class="field col-2">
+                <label>Alternatif: Discord Webhook URL (Bot Token yerine istersen)</label>
+                <input id="apiDcWebhook" class="input" placeholder="https://discord.com/api/webhooks/..." />
+              </div>
+            </div>
+          </div>
           <div class="api-plat-grid">
             <div class="api-plat-box">
               <div style="display:flex;justify-content:space-between;align-items:center">
@@ -305,8 +346,9 @@
             </div>
           </div>
           <div class="studio-actions-row" style="margin-top:12px">
-            <button class="btn btn-primary btn-sm" id="btnSaveSocialApis">💾 API Ayarlarını Kaydet</button>
-            <button class="btn btn-gold btn-sm" id="btnPublishLatestDry">🧪 Aktif Hesap Paylaşım Simülasyonu</button>
+            <button class="btn btn-primary btn-sm" id="btnSaveSocialApis">💾 API & Discord Ayarlarını Kaydet</button>
+            <button class="btn btn-gold btn-sm" id="btnTestDiscordFromApi">🔔 Discord Test Mesajı At</button>
+            <button class="btn btn-ghost btn-sm" id="btnPublishLatestDry">🧪 Aktif Hesap Paylaşım Simülasyonu</button>
             <button class="btn btn-ghost btn-sm" id="btnPublishLatestReal">🚀 Son Videoyu Aktif Hesaplara Şimdi Paylaş</button>
           </div>
         </div>

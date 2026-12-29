@@ -170,7 +170,15 @@ def publish_instagram_reels(video_path: Path, caption_ig: str, ig_cfg: dict, pub
         headers={"Content-Type": "application/x-www-form-urlencoded"},
         payload={"creation_id": creation_id, "access_token": token},
     )
-    return {"ok": True, "platform": "Instagram", "media_id": pub_res.get("id"), "caption_verified_link_free": True}
+    media_id = pub_res.get("id")
+    permalink = ""
+    if media_id:
+        try:
+            meta = http_json(f"https://graph.facebook.com/v21.0/{media_id}?fields=permalink&access_token={urllib.parse.quote(token)}")
+            permalink = meta.get("permalink") or ""
+        except Exception:
+            pass
+    return {"ok": True, "platform": "Instagram", "media_id": media_id, "post_url": permalink, "caption_verified_link_free": True}
 
 
 def publish_tiktok(video_path: Path, caption_tt: str, tt_cfg: dict, public_base_url: str) -> dict:
@@ -290,7 +298,7 @@ def publish_to_active_channels(
         if r.get("ok"):
             published_count += 1
             ch.setdefault("metrics", {})["videosPublished"] = int(ch.get("metrics", {}).get("videosPublished", 0)) + 1
-        results.append({"channel_id": ch_id, "handle": ch.get("handle"), "platform": plat, **r})
+        results.append({"channel_id": ch_id, "handle": ch.get("handle"), "channel_url": ch.get("url", ""), "platform": plat, **r})
 
     if published_count > 0 and not dry_run:
         tmp = DB_PATH.with_suffix(".json.tmp")
