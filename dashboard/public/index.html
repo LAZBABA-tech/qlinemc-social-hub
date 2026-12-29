@@ -54,7 +54,7 @@
 
         <div class="nav-group-label">Strateji & Altyapı</div>
         <button class="nav-btn" data-tab="competitor">
-          <span class="nav-icon">◎</span> @craftavia Analizi
+          <span class="nav-icon">◎</span> Viral Strateji & Kancalar
         </button>
         <button class="nav-btn" data-tab="infra">
           <span class="nav-icon">⚙</span> Altyapı & Repolar
@@ -199,26 +199,30 @@
           <div class="card">
             <div class="card-head">
               <div>
-                <h3>3. Harita Algılama & Gerçek Sunucu Haritası Aktar</h3>
-                <p class="muted">Botların haritanı algılayıp algılamadığını kontrol et veya ana sunucundan aldığın <code>.zip</code> / dünya klasörünü tek tıkla içeri al.</p>
+                <h3>3. Harita Algılama & Otomatik Sunucu Haritası Bul</h3>
+                <p class="muted">Ubuntu'da yol aramana gerek yok — sistem sunucudaki çalışan Minecraft haritalarını otomatik bulur, tek tıkla içeri alır.</p>
               </div>
-              <span class="badge badge-emerald" id="monMapBadge">ALGILANDI</span>
+              <button class="btn btn-gold btn-sm" id="btnAutoDiscoverMaps" style="white-space:nowrap">🔍 Haritaları Otomatik Bul</button>
             </div>
-            <div id="monMapSummary" class="status-bar" style="margin-top:0;margin-bottom:12px">Harita profili yükleniyor...</div>
-            <div class="form-grid">
-              <div class="field col-2">
-                <label>Gerçek Sunucu Harita Yolu (.zip veya dünya klasörü)</label>
-                <input id="impMapSource" class="input" placeholder="Örn: /root/trappvp/world veya C:\haritalar\trappvp.zip" />
+            <div id="monMapSummary" class="status-bar" style="margin-top:0;margin-bottom:10px">Harita profili yükleniyor...</div>
+            <div id="autoDiscoveredMapsBox" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px"></div>
+            <details style="margin-bottom:10px">
+              <summary class="muted" style="cursor:pointer;font-size:12px">Manuel klasör / .zip yolu girmek istersen aç</summary>
+              <div class="form-grid" style="margin-top:8px">
+                <div class="field col-2">
+                  <label>Harita Yolu (.zip veya dünya klasörü)</label>
+                  <input id="impMapSource" class="input" placeholder="Otomatik bulunana tıkla veya yol yaz" />
+                </div>
+                <div class="field">
+                  <label>Harita Profil Adı</label>
+                  <input id="impMapZone" class="input" value="qlinemc_real_map" />
+                </div>
+                <div class="field" style="display:flex;align-items:flex-end;gap:8px">
+                  <button class="btn btn-primary btn-sm full-w" id="btnImportMap">📦 Haritayı Aktar & Adapte Et</button>
+                </div>
               </div>
-              <div class="field">
-                <label>Harita Profil Adı</label>
-                <input id="impMapZone" class="input" value="qlinemc_real_map" />
-              </div>
-              <div class="field" style="display:flex;align-items:flex-end;gap:8px">
-                <button class="btn btn-primary btn-sm full-w" id="btnImportMap">📦 Haritayı Aktar & Adapte Et</button>
-              </div>
-            </div>
-            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+            </details>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button class="btn btn-ghost btn-sm" data-goto="habitat">🗺️ 27×27 Canlı Radarı Aç →</button>
               <button class="btn btn-gold btn-sm" id="btnMonScanAll">🌐 3D Haritayı Yeniden Tara</button>
             </div>
@@ -228,13 +232,14 @@
           <div class="card">
             <div class="card-head">
               <div>
-                <h3>4. Sunucu Plugin Zekası (Okuma & Anlama)</h3>
-                <p class="muted">Sunucudaki tüm <code>.jar</code> eklentilerini ve config'leri okuyup komutları, arenaları, warp'ları ve anticheat/giriş uyarılarını çıkarır.</p>
+                <h3>4. Sunucu Plugin Zekası (Otomatik Keşif & Okuma)</h3>
+                <p class="muted">Sunucudaki <code>plugins/</code> klasörlerini kendisi bulur; tüm <code>.jar</code> eklentilerini ve komutları tek tıkla okur.</p>
               </div>
               <span class="badge badge-gold" id="pluginCountBadge">0 Plugin</span>
             </div>
+            <div id="autoDiscoveredPluginsBox" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div>
             <div style="display:flex;gap:8px;margin-bottom:10px">
-              <input id="pluginDirInput" class="input" placeholder="plugins/ klasör yolu (örn: /root/sunucu/plugins)" />
+              <input id="pluginDirInput" class="input" placeholder="Yukarıdan sunucunu tek tıkla seç (veya yol yaz)" />
               <button class="btn btn-primary btn-sm" id="btnScanPlugins" style="white-space:nowrap">🔍 Pluginleri Oku</button>
             </div>
             <div class="insight-box" id="pluginInsightsBox"></div>
@@ -616,7 +621,7 @@
             <div class="card-head">
               <div>
                 <h3>AI Senaryo & 9:16 Video Render Stüdyosu</h3>
-                <p class="muted">@craftavia formülleriyle Gemini senaryosu üretin, Edge-TTS Türkçe ses + sarı vurgulu kinetik altyazı ile gerçek MP4 çıkarın.</p>
+                <p class="muted">QLineMC viral kısa video formülleriyle Gemini senaryosu üretin, Türkçe neural seslendirme + sarı vurgulu kinetik altyazı ile gerçek MP4 çıkarın.</p>
               </div>
               <span class="badge badge-gold">1080×1920 • 30 FPS</span>
             </div>
@@ -628,7 +633,7 @@
               </div>
 
               <div class="field">
-                <label>Viral Format (@craftavia Şablonu)</label>
+                <label>Viral Video Formatı (QLineMC Şablonu)</label>
                 <select id="stFormat" class="select">
                   <option value="skit">TrapPvP Tuzak Skeci (Canlandırma • 17-25 sn)</option>
                   <option value="pvp_promo">TrapPvP / BoxPvP Tanıtımı (22-30 sn)</option>
@@ -877,14 +882,14 @@
         </div>
       </section>
 
-      <!-- TAB 5: @CRAFTAVIA ANALİZİ -->
+      <!-- TAB 5: VİRAL STRATEJİ & KANCALAR -->
       <section class="tab-panel" id="tab-competitor">
         <div class="card" id="competitorSummary"></div>
         <div class="two-col">
           <div class="card">
             <div class="card-head">
-              <h3>@craftavia En Çok İzlenen Videolar</h3>
-              <span class="badge badge-gold">Canlı Tarayıcı Verisi</span>
+              <h3>Yüksek İzlenmeli Viral Format Örnekleri</h3>
+              <span class="badge badge-gold">Kısa Video Benchmark</span>
             </div>
             <div id="competitorTopTable"></div>
           </div>

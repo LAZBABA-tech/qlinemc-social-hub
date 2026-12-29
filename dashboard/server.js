@@ -889,6 +889,157 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // === OTOMATİK SUNUCU, HARİTA & PLUGİN KEŞFİ (Ubuntu / MCSManager / Pterodactyl / Yerel) ===
+    if (pathname === "/api/auto-discover/mc-servers" && req.method === "GET") {
+      const skipNames = new Set([
+        "node_modules", ".git", ".venv", "mc-runtime", "assets", "cache", "libraries",
+        "versions", "logs", "crash-reports", "bundler", "proc", "sys", "dev", "run",
+        "usr", "lib", "lib64", "bin", "sbin", "boot", "snap", "tmp",
+      ]);
+      const runningCwds = new Set();
+      if (process.platform === "linux" && fs.existsSync("/proc")) {
+        try {
+          for (const pid of fs.readdirSync("/proc")) {
+            if (!/^\d+$/.test(pid)) continue;
+            try {
+              const cmd = fs.readFileSync(`/proc/${pid}/cmdline`, "utf-8").replace(/\0/g, " ");
+              if (!/java/i.test(cmd)) continue;
+              if (!/(paper|purpur|spigot|bukkit|fabric|forge|velocity|bungee|waterfall|minecraft|server\.jar|nogui)/i.test(cmd)) continue;
+              const cwd = fs.readlinkSync(`/proc/${pid}/cwd`);
+              if (cwd && !cwd.startsWith(path.join(ROOT_DIR, "vds-habitat"))) {
+                runningCwds.add(cwd);
+              }
+            } catch {}
+          }
+        } catch {}
+      }
+
+      const candidateDirs = new Set([...runningCwds]);
+      const roots =
+        process.platform === "linux"
+          ? [
+              "/opt/mcsmanager/daemon/data/InstanceData",
+              "/opt/mcsmanager",
+              "/var/lib/pterodactyl/volumes",
+              "/root",
+              "/home",
+              "/opt",
+              "/srv",
+              "/var/games",
+              "/minecraft",
+              path.join(ROOT_DIR, "test-server"),
+            ]
+          : [path.join(ROOT_DIR, "test-server"), "C:\\mc", "C:\\Minecraft"];
+
+      let inspected = 0;
+      const MAX_INSPECT = 650;
+      const queue = [];
+      for (const r of roots) {
+        if (fs.existsSync(r)) queue.push({ dir: r, depth: 0 });
+      }
+      const visited = new Set();
+      while (queue.length && inspected < MAX_INSPECT) {
+        const { dir, depth } = queue.shift();
+        const norm = path.resolve(dir);
+        if (visited.has(norm)) continue;
+        visited.add(norm);
+        inspected += 1;
+
+        let entries;
+        try {
+          entries = fs.readdirSync(norm, { withFileTypes: true });
+        } catch {
+          continue;
+        }
+        const names = new Set(entries.map((e) => e.name));
+        const hasProps = names.has("server.properties");
+        const hasPlugins = names.has("plugins");
+        const hasLevel = names.has("level.dat");
+        if (hasProps || hasPlugins) {
+          candidateDirs.add(norm);
+          continue;
+        }
+        if (hasLevel) {
+          candidateDirs.add(path.dirname(norm));
+          continue;
+        }
+        if (depth >= 4) continue;
+        for (const ent of entries) {
+          if (!ent.isDirectory()) continue;
+          if (ent.name.startsWith(".") || skipNames.has(ent.name)) continue;
+          queue.push({ dir: path.join(norm, ent.name), depth: depth + 1 });
+        }
+      }
+
+      const servers = [];
+      for (const sDir of candidateDirs) {
+        if (!fs.existsSync(sDir)) continue;
+        let port = "";
+        let motd = "";
+        let levelName = "";
+        const propsPath = path.join(sDir, "server.properties");
+        if (fs.existsSync(propsPath)) {
+          try {
+            const raw = fs.readFileSync(propsPath, "utf-8");
+            for (const ln of raw.split(/\r?\n/)) {
+              const m = ln.match(/^\s*([a-zA-Z0-9._-]+)\s*=\s*(.*)$/);
+              if (!m) continue;
+              if (m[1] === "server-port") port = m[2].trim();
+              if (m[1] === "motd") motd = m[2].trim().replace(/\\u00A7.|§./g, "").slice(0, 48);
+              if (m[1] === "level-name") levelName = m[2].trim();
+            }
+          } catch {}
+        }
+
+        const pluginsDir = path.join(sDir, "plugins");
+        let pluginJarCount = 0;
+        if (fs.existsSync(pluginsDir)) {
+          try {
+            pluginJarCount = fs.readdirSync(pluginsDir).filter((f) => f.toLowerCase().endsWith(".jar")).length;
+          } catch {}
+        }
+
+        const worlds = [];
+        try {
+          for (const ent of fs.readdirSync(sDir, { withFileTypes: true })) {
+            if (!ent.isDirectory()) continue;
+            const wPath = path.join(sDir, ent.name);
+            if (fs.existsSync(path.join(wPath, "level.dat"))) {
+              let regionCount = 0;
+              const regDir = path.join(wPath, "region");
+              if (fs.existsSync(regDir)) {
+                try {
+                  regionCount = fs.readdirSync(regDir).filter((f) => f.endsWith(".mca")).length;
+                } catch {}
+              }
+              worlds.push({ name: ent.name, path: wPath, regionCount });
+            }
+          }
+        } catch {}
+
+        if (!worlds.length && !pluginJarCount && !fs.existsSync(propsPath)) continue;
+        const isStudio = path.resolve(sDir) === path.resolve(path.join(ROOT_DIR, "test-server"));
+        const baseName = path.basename(sDir);
+        const label = isStudio
+          ? "QLineMC Yerel Stüdyo"
+          : (motd || (baseName.length > 20 ? `Sunucu (${levelName || baseName.slice(0, 8)})` : baseName));
+
+        servers.push({
+          name: label,
+          serverDir: sDir,
+          running: runningCwds.has(sDir),
+          isStudio,
+          port,
+          pluginsDir: fs.existsSync(pluginsDir) ? pluginsDir : "",
+          pluginJarCount,
+          worlds,
+        });
+      }
+
+      servers.sort((a, b) => Number(b.running) - Number(a.running) || Number(a.isStudio) - Number(b.isStudio) || b.pluginJarCount - a.pluginJarCount);
+      return sendJson(res, 200, { ok: true, count: servers.length, servers }, req);
+    }
+
     // === SUNUCU PLUGİN OKUMA & ANLAMA API (PluginInspector) ===
     if (pathname === "/api/plugins/status" && req.method === "GET") {
       if (fs.existsSync(PLUGIN_INTEL_PATH)) {

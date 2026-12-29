@@ -336,7 +336,7 @@
         "likes": 0,
         "videosPublished": 0
       },
-      "notes": "@craftavia'nın 70.6K izlenen Zengin vs Fakir serisinin TrapPvP versiyonu."
+      "notes": "Yüksek izlenmeli Zengin vs Fakir rol yapma dizisinin QLineMC TrapPvP versiyonu."
     },
     {
       "id": "ch-story-ig",
@@ -478,6 +478,35 @@
     }
   ],
   "videos": [
+    {
+      "id": "vid-1798297816",
+      "title": "Köprüde Koşarken Tuzak Açıldı!",
+      "pillarId": "trappvp",
+      "format": "skit",
+      "gameMode": "TrapPvP",
+      "status": "Render Hazır",
+      "targetChannels": [
+        "ch-trap-tt",
+        "ch-trap-ig",
+        "ch-trap-yt"
+      ],
+      "hook": "QLineMC köprüsünde dev tuzak aktif!",
+      "scriptText": "ZenginPvP köprüde hızla ilerliyor, her an her şey olabilir! Biri tuzu çekti ve devasa piston tuzağı açıldı! Aşağıya çakılıyor! Otuz blokluk düşüşün ardından ganimet odasındayız. Sen de QLineMC TrapPvP'ye katıl!",
+      "caption": "Köprüde koşan ZenginPvP'ye dev TrapPvP tuzağı! Otuz blokluk düşüş ve ganimet odası. Sen olsan bu tuzağa düşer miydin? IP: play.qlinemc.net #minecraft #trappvp #minecraftpvp #qlinemc #fyp",
+      "captionInstagram": "Köprüde koşan ZenginPvP'ye dev TrapPvP tuzağı! Otuz blokluk düşüş ve ganimet odası. Sen olsan bu tuzaktan kaçabilir miydin? Sunucu adı: QLineMC #minecraft #trappvp #minecraftpvp #qlinemc #fyp",
+      "hashtags": [
+        "#minecraft",
+        "#trappvp",
+        "#minecraftpvp",
+        "#qlinemc",
+        "#fyp"
+      ],
+      "badgeTop": "PLAY.QLINEMC.NET",
+      "badgeSub": "QLINEMC TRAPPVP",
+      "canlandirma": true,
+      "outputFile": "/outputs/qlinemc_real_mc_trappvp_1798297664.mp4",
+      "createdAt": "2026-12-26T15:10:16Z"
+    },
     {
       "id": "vid-studio-01",
       "title": "Kış Kalesi Köprüsünde Koordinatlı Piston Tuzağı!",
@@ -746,8 +775,8 @@
     }
   ],
   "competitorAnalysis": {
-    "handle": "@craftavia",
-    "url": "https://www.tiktok.com/@craftavia",
+    "handle": "QLineMC Viral Strateji",
+    "url": "https://play.qlinemc.net",
     "followers": 594,
     "likes": 5168,
     "videoCount": "144+",

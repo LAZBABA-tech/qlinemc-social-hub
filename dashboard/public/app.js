@@ -13,7 +13,7 @@ const TAB_TITLES = {
   studio: ["AI Video Stüdyosu", "Gemini ile senaryo oluşturun, resmi QLINE logonuz ve 3.8 TTS ile 9:16 MP4 render alın"],
   eye: ["Canlı Göz, RCON Kamera & AI Yönetmen", "Gerçek Minecraft (PrismLauncher + Shaders) penceresini görün, RCON ile kamerayı yönetin, AI ile saniye saniye kurgulayın"],
   calendar: ["İçerik Takvimi & Dağıtım", "15 kanala atanan senaryolar, render çıktıları ve paylaşım durumları"],
-  competitor: ["@craftavia Rakip Analizi", "Canlı tarayıcı incelemesinden çıkarılan kazanan formatlar, izlenme verileri ve kanca şablonları"],
+  competitor: ["Viral Strateji & Kanca Kütüphanesi", "Yüksek izlenmeli Minecraft Shorts/Reels formatları, tempo kuralları ve QLineMC kanca şablonları"],
   infra: ["Altyapı, Repolar & Sub-Skill", "Yerel video üretim motoru, klonlanan açık kaynak repolar ve QLineMC özel becerisi"],
 };
 
@@ -92,6 +92,7 @@ async function loadState() {
   loadMapAdapter();
   loadPluginIntel();
   loadSocialApis();
+  loadAutoDiscoverMc(true);
 }
 
 let countdownSec = null;
@@ -731,10 +732,10 @@ function renderCompetitor() {
   document.getElementById("competitorSummary").innerHTML = `
     <div class="card-head">
       <div>
-        <h3>Rakip Örnek Kanal: ${escapeHtml(c.handle)}</h3>
-        <p class="muted"><a href="${escapeHtml(c.url)}" target="_blank" style="color:#10d98a">${escapeHtml(c.url)}</a> • ${fmtNum(c.followers)} Takipçi • ${fmtNum(c.likes)} Beğeni • ${escapeHtml(c.videoCount)} Video</p>
+        <h3>QLineMC Viral İçerik Stratejisi & Format Rehberi</h3>
+        <p class="muted">TikTok • Instagram Reels (%100 Linksiz) • YouTube Shorts için kanıtlanmış kısa video kuralları</p>
       </div>
-      <span class="badge badge-gold">Max İzlenme: 70.6K</span>
+      <span class="badge badge-gold">Hedef: 50K–100K+ İzlenme</span>
     </div>
     <p style="margin:0;line-height:1.6;color:#d6ebe2">${escapeHtml(c.keyInsight)}</p>
   `;
@@ -793,7 +794,7 @@ async function generateScript(offline = false) {
   const statusEl = document.getElementById("studioStatus");
   const btn = document.getElementById("btnGenScript");
   btn.disabled = true;
-  statusEl.textContent = offline ? "Şablon dolduruluyor..." : "Gemini API ile @craftavia formülünde QLineMC senaryosu yazılıyor...";
+  statusEl.textContent = offline ? "Şablon dolduruluyor..." : "Gemini API ile QLineMC viral senaryosu yazılıyor...";
   try {
     const res = await fetch("/api/generate-script", {
       method: "POST",
@@ -1442,7 +1443,7 @@ const CMDK_ACTIONS = [
   { label: "🎬 AI Video Stüdyosu (9:16 Render)", hint: "Sekme", run: () => switchTab("studio") },
   { label: "👁 Canlı Göz, RCON Kamera & Botlar", hint: "Sekme", run: () => switchTab("eye") },
   { label: "◷ İçerik Takvimi", hint: "Sekme", run: () => switchTab("calendar") },
-  { label: "◎ @craftavia Rakip Analizi", hint: "Sekme", run: () => switchTab("competitor") },
+  { label: "◎ Viral Strateji & Kancalar", hint: "Sekme", run: () => switchTab("competitor") },
   { label: "⚖️ Ortamı Otomatik Dengele (Governor)", hint: "Eylem", run: () => document.getElementById("btnAutoBalance")?.click() },
   { label: "🌐 Tüm 3 Stüdyo Haritasını 3D Tara", hint: "MapAdapter", run: () => { switchTab("habitat"); document.getElementById("btnScanAllStudio")?.click(); } },
   { label: "🔔 Otopilot Bildirim Testi Gönder", hint: "Otopilot", run: () => document.getElementById("btnApTestNotify")?.click() },
@@ -1639,7 +1640,7 @@ document.getElementById("btnScanPlugins")?.addEventListener("click", async () =>
 document.getElementById("btnImportMap")?.addEventListener("click", async () => {
   const source = document.getElementById("impMapSource").value.trim();
   const zone = document.getElementById("impMapZone").value.trim() || "qlinemc_real_map";
-  if (!source) return toast("Önce harita .zip veya dünya klasörü yolunu yazın!");
+  if (!source) return toast("Önce yukarıdan bulunan bir haritaya tıklayın veya yol yazın!");
   toast("📦 Gerçek sunucu haritası içe aktarılıyor...");
   const res = await fetch("/api/map-adapter/import-map", {
     method: "POST",
@@ -1654,6 +1655,86 @@ document.getElementById("btnImportMap")?.addEventListener("click", async () => {
     toast(`Hata: ${d.error || "Aktarım başarısız"}`);
   }
 });
+
+async function loadAutoDiscoverMc(silent = false) {
+  const mapsBox = document.getElementById("autoDiscoveredMapsBox");
+  const plugsBox = document.getElementById("autoDiscoveredPluginsBox");
+  if (!mapsBox && !plugsBox) return;
+  if (!silent && mapsBox) mapsBox.innerHTML = `<div class="muted" style="font-size:12px">🔍 Sunucudaki Minecraft haritaları ve pluginleri taranıyor...</div>`;
+  try {
+    const res = await fetch("/api/auto-discover/mc-servers");
+    if (!res.ok) return;
+    const d = await res.json();
+    const servers = d.servers || [];
+    if (!servers.length) {
+      if (mapsBox) mapsBox.innerHTML = `<div class="muted" style="font-size:12px">Otomatik taramada aktif MC sunucusu bulunamadı (farklı diskteyse aşağıdan yol girebilirsin).</div>`;
+      if (plugsBox) plugsBox.innerHTML = "";
+      return;
+    }
+
+    if (mapsBox) {
+      const worldItems = [];
+      for (const s of servers) {
+        for (const w of s.worlds || []) {
+          worldItems.push({ server: s, world: w });
+        }
+      }
+      mapsBox.innerHTML = worldItems.length
+        ? worldItems
+            .slice(0, 8)
+            .map(
+              (item) => `<div class="hook-item" style="padding:8px 10px">
+                <div style="min-width:0">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                    <strong>🗺️ ${escapeHtml(item.world.name)}</strong>
+                    <span class="badge ${item.server.running ? "badge-emerald" : "badge-muted"}">${item.server.running ? "🟢 ÇALIŞAN SUNUCU" : escapeHtml(item.server.name)}</span>
+                    ${item.server.port ? `<span class="badge badge-gold">:${escapeHtml(item.server.port)}</span>` : ""}
+                    <span class="muted" style="font-size:11px">${item.world.regionCount} region</span>
+                  </div>
+                  <div class="muted" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(item.world.path)}</div>
+                </div>
+                <button class="btn btn-primary btn-sm" style="white-space:nowrap" data-pick-world="${escapeHtml(item.world.path)}" data-pick-zone="${escapeHtml(item.world.name)}">📥 Seç & Aktar</button>
+              </div>`
+            )
+            .join("")
+        : `<div class="muted" style="font-size:12px">Sunucu bulundu ama içinde henüz <code>level.dat</code> olan dünya klasörü görülmedi.</div>`;
+
+      mapsBox.querySelectorAll("[data-pick-world]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const src = btn.dataset.pickWorld;
+          const zn = (btn.dataset.pickZone || "qlinemc_real_map").replace(/[^a-zA-Z0-9_-]/g, "_");
+          if (document.getElementById("impMapSource")) document.getElementById("impMapSource").value = src;
+          if (document.getElementById("impMapZone")) document.getElementById("impMapZone").value = zn;
+          document.getElementById("btnImportMap")?.click();
+        });
+      });
+    }
+
+    if (plugsBox) {
+      const withPlugins = servers.filter((s) => s.pluginsDir && s.pluginJarCount > 0);
+      plugsBox.innerHTML = withPlugins.length
+        ? withPlugins
+            .slice(0, 6)
+            .map(
+              (s) => `<button class="btn ${s.running ? "btn-gold" : "btn-ghost"} btn-sm" data-pick-plugins="${escapeHtml(s.pluginsDir)}" title="${escapeHtml(s.pluginsDir)}">
+                ${s.running ? "🟢" : "🧩"} ${escapeHtml(s.name)} (${s.pluginJarCount} JAR)
+              </button>`
+            )
+            .join("")
+        : "";
+      plugsBox.querySelectorAll("[data-pick-plugins]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const dir = btn.dataset.pickPlugins;
+          if (document.getElementById("pluginDirInput")) document.getElementById("pluginDirInput").value = dir;
+          document.getElementById("btnScanPlugins")?.click();
+        });
+      });
+    }
+    if (!silent) toast(`✓ ${servers.length} Minecraft sunucusu otomatik bulundu!`);
+  } catch {}
+}
+
+document.getElementById("btnAutoDiscoverMaps")?.addEventListener("click", () => loadAutoDiscoverMc(false));
 
 document.getElementById("btnMonTestVideo")?.addEventListener("click", async () => {
   const res = await fetch("/api/live/test-video", {

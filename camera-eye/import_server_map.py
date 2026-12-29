@@ -82,11 +82,13 @@ def import_map(source_path: Path, zone_name: str = "qlinemc_real_map", scan_afte
     if not source_path.exists():
         raise FileNotFoundError(f"Harita kaynağı bulunamadı: {source_path}")
 
+    TEST_SERVER_DIR.mkdir(parents=True, exist_ok=True)
     backup_path = None
     if WORLD_DIR.exists():
         backup_path = TEST_SERVER_DIR / f"world_backup_{int(time.time())}"
         shutil.move(str(WORLD_DIR), str(backup_path))
 
+    ignore_live = shutil.ignore_patterns("session.lock", "*.tmp", "uid.dat")
     try:
         if source_path.is_file() and source_path.suffix.lower() == ".zip":
             with tempfile.TemporaryDirectory(prefix="qlinemc_map_import_") as tmp:
@@ -99,10 +101,10 @@ def import_map(source_path: Path, zone_name: str = "qlinemc_real_map", scan_afte
                             raise ValueError(f"Güvensiz zip yolu engellendi: {member.filename}")
                     zf.extractall(tmp_dir)
                 world_src = find_world_root(tmp_dir)
-                shutil.copytree(world_src, WORLD_DIR)
+                shutil.copytree(world_src, WORLD_DIR, ignore=ignore_live)
         elif source_path.is_dir():
             world_src = find_world_root(source_path)
-            shutil.copytree(world_src, WORLD_DIR)
+            shutil.copytree(world_src, WORLD_DIR, ignore=ignore_live)
         else:
             raise ValueError("Kaynak bir .zip arşivi veya Minecraft dünya klasörü olmalıdır.")
 
