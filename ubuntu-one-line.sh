@@ -27,9 +27,11 @@ fi
 
 if [ -d "$INSTALL_DIR/.git" ]; then
   echo "[+] Mevcut kurulum güncelleniyor ($INSTALL_DIR)..."
+  [ -f "$INSTALL_DIR/data/db.json" ] && cp "$INSTALL_DIR/data/db.json" /tmp/qlinemc_db_backup.json
   git -C "$INSTALL_DIR" fetch --all --prune
-  git -C "$INSTALL_DIR" checkout "$BRANCH"
-  git -C "$INSTALL_DIR" pull --ff-only origin "$BRANCH"
+  git -C "$INSTALL_DIR" checkout -f "$BRANCH"
+  git -C "$INSTALL_DIR" reset --hard "origin/$BRANCH"
+  [ -f /tmp/qlinemc_db_backup.json ] && mv -f /tmp/qlinemc_db_backup.json "$INSTALL_DIR/data/db.json"
 else
   echo "[+] Repo klonlanıyor -> $INSTALL_DIR ..."
   mkdir -p "$(dirname "$INSTALL_DIR")"
