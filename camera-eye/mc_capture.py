@@ -110,15 +110,36 @@ def list_minecraft_windows(hint: str = "Minecraft") -> list[dict]:
     return found
 
 
+def get_linux_screen_size(disp: str) -> tuple[int, int]:
+    """Aktif Xvfb/X11 ekranının gerçek çözünürlüğünü (örn. 480x854) otomatik okur."""
+    env = {**os.environ, "DISPLAY": disp}
+    if shutil.which("xdotool"):
+        try:
+            out = subprocess.check_output(
+                ["xdotool", "getdisplaygeometry"],
+                env=env,
+                text=True,
+                stderr=subprocess.DEVNULL,
+                timeout=3,
+            ).strip()
+            parts = out.split()
+            if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
+                return int(parts[0]), int(parts[1])
+        except Exception:
+            pass
+    return 480, 854
+
+
 def capture_snapshot(window_title: str, out_png: Path, analyze_with_ai: bool = False) -> dict:
     out_png.parent.mkdir(parents=True, exist_ok=True)
     if IS_WIN:
         input_spec = f"title={window_title}" if window_title else "desktop"
         cmd = ["ffmpeg", "-y", "-f", "gdigrab", "-i", input_spec, "-vframes", "1", str(out_png)]
     else:
-        disp = ensure_linux_xvfb()
+        disp = ensure_linux_xvfb(480, 854)
+        sw, sh = get_linux_screen_size(disp)
         input_spec = f"{disp}.0"
-        cmd = ["ffmpeg", "-y", "-f", "x11grab", "-video_size", "540x960", "-i", input_spec, "-vframes", "1", str(out_png)]
+        cmd = ["ffmpeg", "-y", "-f", "x11grab", "-video_size", f"{sw}x{sh}", "-i", input_spec, "-vframes", "1", str(out_png)]
 
     proc = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     if proc.returncode != 0 or not out_png.exists():
@@ -213,12 +234,13 @@ def record_minecraft(
             grab_args = ["-f", "gdigrab", "-framerate", str(fps), "-t", str(duration), "-i", input_spec]
             source_desc = input_spec
     else:
-        disp = ensure_linux_xvfb(540, 960)
+        disp = ensure_linux_xvfb(480, 854)
+        sw, sh = get_linux_screen_size(disp)
         grab_args = [
             "-f", "x11grab", "-framerate", str(fps),
-            "-video_size", "540x960", "-t", str(duration), "-i", f"{disp}.0",
+            "-video_size", f"{sw}x{sh}", "-t", str(duration), "-i", f"{disp}.0",
         ]
-        source_desc = f"x11grab@{disp}.0 540x960"
+        source_desc = f"x11grab@{disp}.0 {sw}x{sh}"
 
     cmd = [
         "ffmpeg", "-y", "-threads", "2",
